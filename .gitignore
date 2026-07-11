@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Large data dirs (not needed in repo)
+000_images/
+000_versebyverse/
+recitations/
+Youtube/
+
+# Models (too large for git)
+models/
+
+# OS
+.DS_Store
+
+# Frontend deps
+web/node_modules/
+web/dist/
+
+# Env
+.env
+.env.production

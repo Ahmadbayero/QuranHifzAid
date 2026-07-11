@@ -1,0 +1,8 @@
+torch>=2.2
+transformers>=4.44
+datasets[audio]>=2.20
+accelerate>=0.30
+soundfile>=0.12
+pyarrow>=15.0
+huggingface_hub>=0.23
+librosa>=0.10

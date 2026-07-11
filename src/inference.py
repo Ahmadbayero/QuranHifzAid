@@ -1,0 +1,184 @@
+import time
+from dataclasses import dataclass
+
+import numpy as np
+
+from normalize import words as normalize_words
+from protocol import MessageType, SessionEvent, SessionState
+from quran_index import QuranIndex
+from streaming import HypothesisStabilizer
+from tracker import Event, EventType, Tracker
+
+
+@dataclass(frozen=True)
+class AudioJob:
+    epoch: int
+    audio: np.ndarray
+    final: bool
+    created_at: float
+
+
+@dataclass
+class StreamingConfig:
+    sample_rate: int = 16000
+    window_seconds: float = 6.0
+    stride_seconds: float = 0.8
+    speech_rms: float = 0.025
+    min_speech_seconds: float = 0.25
+    final_silence_seconds: float = 0.55
+    hesitation_seconds: float = 3.5
+    max_buffer_seconds: float = 8.0
+
+
+class AudioWindowBuffer:
+    def __init__(self, config: StreamingConfig):
+        self.config = config
+        self._samples = np.empty(0, dtype=np.float32)
+        self._samples_since_job = 0
+        self._speech_active = False
+        self._silence_samples = 0
+        self._speech_samples = 0
+
+    def reset(self) -> None:
+        self._samples = np.empty(0, dtype=np.float32)
+        self._samples_since_job = 0
+        self._speech_active = False
+        self._silence_samples = 0
+        self._speech_samples = 0
+
+    def push_pcm16(self, data: bytes, epoch: int) -> AudioJob | None:
+        if len(data) % 2:
+            raise ValueError("PCM16 payload has an odd byte count")
+        samples = np.frombuffer(data, dtype="<i2").astype(np.float32) / 32768.0
+        if not len(samples):
+            return None
+        rms = float(np.sqrt(np.mean(np.square(samples))))
+        speech = rms >= self.config.speech_rms
+        if speech:
+            self._speech_active = True
+            self._silence_samples = 0
+            self._speech_samples += len(samples)
+        elif self._speech_active:
+            self._silence_samples += len(samples)
+        self._samples = np.concatenate((self._samples, samples))
+        max_samples = int(self.config.max_buffer_seconds * self.config.sample_rate)
+        if len(self._samples) > max_samples:
+            self._samples = self._samples[-max_samples:]
+        self._samples_since_job += len(samples)
+        stride = int(self.config.stride_seconds * self.config.sample_rate)
+        final_silence = int(self.config.final_silence_seconds * self.config.sample_rate)
+        min_speech = int(self.config.min_speech_seconds * self.config.sample_rate)
+        if self._speech_active and self._silence_samples >= final_silence:
+            if self._speech_samples < min_speech:
+                self.reset()
+                return None
+            job = AudioJob(epoch, self._window(), True, time.monotonic())
+            self.reset()
+            return job
+        if self._speech_active and self._speech_samples >= min_speech and self._samples_since_job >= stride:
+            self._samples_since_job = 0
+            return AudioJob(epoch, self._window(), False, time.monotonic())
+        return None
+
+    def _window(self) -> np.ndarray:
+        window = int(self.config.window_seconds * self.config.sample_rate)
+        return self._samples[-window:].copy()
+
+
+class InferenceSession:
+    def __init__(self, index: QuranIndex, epoch: int = 0):
+        self.index = index
+        self.epoch = epoch
+        self.sequence = 0
+        self.state = SessionState.IDLE
+        self.tracker = Tracker(index)
+        self.stabilizer = HypothesisStabilizer()
+        self.correction_position: int | None = None
+
+    def start(self, epoch: int) -> list[SessionEvent]:
+        self.epoch = epoch
+        self.sequence = 0
+        self.state = SessionState.LISTENING
+        self.tracker.reset()
+        self.stabilizer.reset()
+        self.correction_position = None
+        return [self._event(MessageType.STATE, {"detail": "listening"})]
+
+    def stop(self) -> list[SessionEvent]:
+        self.state = SessionState.IDLE
+        return [self._event(MessageType.STATE, {"detail": "stopped"})]
+
+    def accept_hypothesis(self, epoch: int, text: str, final: bool = False) -> list[SessionEvent]:
+        if epoch != self.epoch or self.state == SessionState.IDLE:
+            return []
+        normalized = normalize_words(text)
+        stable = self.stabilizer.update(normalized, final=final)
+        if not stable:
+            if not self.tracker.locked:
+                self.state = SessionState.DETECTING
+            return []
+        return self._translate(self.tracker.feed_words(stable))
+
+    def hesitation(self) -> list[SessionEvent]:
+        event = self.tracker.hesitation()
+        if event is None or self.state == SessionState.CORRECTING:
+            return []
+        return [self._tracker_event(MessageType.HESITATION, event)]
+
+    def correction_ended(self, epoch: int) -> list[SessionEvent]:
+        if epoch != self.epoch or self.state != SessionState.CORRECTING:
+            return []
+        self.epoch += 1
+        self.stabilizer.reset()
+        self.tracker.correction_completed()
+        self.state = SessionState.LOCKED
+        self.correction_position = None
+        return [self._event(MessageType.STATE, {"detail": "correction_completed"})]
+
+    def _translate(self, events: list[Event]) -> list[SessionEvent]:
+        result: list[SessionEvent] = []
+        for event in events:
+            if event.type == EventType.LOCKED:
+                self.state = SessionState.LOCKED
+                result.append(self._tracker_event(MessageType.POSITION, event))
+            elif event.type == EventType.ADVANCED:
+                result.append(self._tracker_event(MessageType.POSITION, event))
+            elif event.type == EventType.SUSPECTED_MISTAKE:
+                result.append(self._tracker_event(MessageType.SUSPECTED_MISTAKE, event))
+            elif event.type == EventType.MISTAKE:
+                result.append(self._tracker_event(MessageType.CONFIRMED_MISTAKE, event))
+            elif event.type == EventType.SKIP:
+                result.append(self._tracker_event(MessageType.SKIP, event))
+            elif event.type == EventType.REPETITION:
+                result.append(self._tracker_event(MessageType.REPETITION, event))
+            elif event.type == EventType.LOST:
+                self.state = SessionState.LOST
+                result.append(self._tracker_event(MessageType.STATE, event))
+        return result
+
+    def _tracker_event(self, message_type: MessageType, event: Event) -> SessionEvent:
+        position = min(max(event.flat_idx, 0), len(self.index) - 1)
+        payload = self.index.verse_payload(position)
+        payload.update(
+            {
+                "detail": event.detail,
+                "expected": event.expected,
+                "heard": event.heard,
+                "confidence": event.confidence,
+            }
+        )
+        return self._event(message_type, payload)
+
+    def _correction_event(self, event: Event) -> SessionEvent:
+        payload = self.index.verse_payload(event.flat_idx)
+        payload.update(
+            {
+                "expected": event.expected,
+                "audio_url": f"/api/corrections/{payload['surah']}/{payload['ayah']}/{payload['word_index']}",
+            }
+        )
+        return self._event(MessageType.CORRECTION, payload)
+
+    def _event(self, message_type: MessageType, payload: dict) -> SessionEvent:
+        self.sequence += 1
+        return SessionEvent(message_type, self.epoch, self.sequence, self.state, payload)

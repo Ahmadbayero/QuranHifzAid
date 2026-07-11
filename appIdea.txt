@@ -1,0 +1,72 @@
+iOS app (SwiftUI) that combines audio playback with synchronized verse highlighting and page navigation. Let me break down the key components and features we'll need:
+
+Data Model:
+
+1. Verse model to hold:
+	Verse text/reference
+	Audio file URL/name
+	Image file URL/name
+	Timing information for highlighting
+Page model to group verses together
+
+2. Core Features:
+	Audio playback system using AVFoundation
+	Page-based navigation using UIPageViewController
+	Verse highlighting synchronization with audio
+	Image display for verses
+	Basic audio controls (play, pause, next, previous)
+
+3. UI Components:
+	Custom page view controller for verse navigation
+	Audio player controls view
+	Verse container view with highlighting capability
+	Progress indicator for current verse/page
+
+4. Key Functionalities:
+	Load and manage audio files
+	Handle verse timing synchronization
+	Smooth page transitions
+	Proper memory management for audio and images
+	State management for playback
+
+
+Let me outline the implementation plan in more detail:
+
+1. Project Structure:
+	Create Models:
+		Verse.swift: Data model for verse information
+		Page.swift: Model to handle page organization
+		AudioManager.swift: Handle audio playback and timing
+	Create Views:
+		PageView.swift: Main container for verse pages
+		VerseView.swift: Individual verse display with highlighting
+		PlayerControlsView.swift: Audio controls UI
+		ProgressView.swift: Show current progress
+
+2. Implementation Phases:
+
+	Phase 1:
+		Basic UI setup with page navigation
+		Simple verse display without highlighting
+		Basic audio player controls
+
+	Phase 2:
+		Audio playback implementation
+		Verse highlighting synchronization
+		Progress tracking
+
+	Phase 3:
+		Polish UI/UX
+		Add animations
+		Performance optimization
+
+3. Technical Considerations:
+	Use AVFoundation for audio playback
+	Implement proper memory management for audio/images
+	Use SwiftUI's state management (@State, @ObservableObject)
+	Consider using Core Data if persistent storage is needed
+
+
+What format will the verse timing information be in? we only have mp3 files for each verse.
+Approximately how many verses/pages do you plan to include? every page will vary because some verses are small and some are as big as have the page.
+Do you need offline storage capability? Yes, all audio information and verses images will be stored on the device.
