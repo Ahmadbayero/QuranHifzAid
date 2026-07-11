@@ -8,11 +8,6 @@ export default function App() {
   const [verse, setVerse] = useState<VersePayload | null>(null);
   const [state, setState] = useState("idle");
   const [confidence, setConfidence] = useState(0);
-  const [expectedWords, setExpectedWords] = useState<string[]>([]);
-  const [heardWords, setHeardWords] = useState<string[]>([]);
-  const [correctionAudio, setCorrectionAudio] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const correctingRef = useRef(false);
   const lastEpochRef = useRef(0);
 
   const handleEvent = useCallback((event: ServerEvent) => {
@@ -27,42 +22,6 @@ export default function App() {
         setState(event.state);
         setVerse(event.payload);
         setConfidence(event.payload.confidence ?? 0);
-        setExpectedWords([]);
-        setHeardWords([]);
-        break;
-      case "suspected_mistake":
-        setExpectedWords(event.payload.expected ?? []);
-        setHeardWords(event.payload.heard ?? []);
-        break;
-      case "confirmed_mistake":
-        setState("correcting");
-        setExpectedWords(event.payload.expected ?? []);
-        setHeardWords(event.payload.heard ?? []);
-        setVerse(event.payload);
-        break;
-      case "correction": {
-        const rawUrl = event.payload.audio_url ?? null;
-        const url = rawUrl && rawUrl.startsWith("/")
-          ? `${import.meta.env.VITE_API_BASE ?? ""}${rawUrl}`
-          : rawUrl;
-        setCorrectionAudio(url);
-        if (url && audioRef.current) {
-          correctingRef.current = true;
-          audioRef.current.src = url;
-          audioRef.current.play().catch(() => {});
-        }
-        break;
-      }
-      case "skip":
-        setExpectedWords(event.payload.expected ?? []);
-        break;
-      case "repetition":
-        setHeardWords(event.payload.heard ?? []);
-        break;
-      case "hesitation":
-        setExpectedWords(event.payload.expected ?? []);
-        break;
-      case "pause_audio":
         break;
       case "error":
         console.error("Server error:", event.payload.detail);
@@ -84,18 +43,10 @@ export default function App() {
     } else {
       setVerse(null);
       setState("listening");
-      setExpectedWords([]);
-      setHeardWords([]);
       sendControl("start");
       start();
     }
   }, [recording, start, stop, sendControl]);
-
-  const handleCorrectionEnded = useCallback(() => {
-    correctingRef.current = false;
-    setCorrectionAudio(null);
-    sendControl("correction_ended", epoch);
-  }, [epoch, sendControl]);
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col items-center">
@@ -118,8 +69,6 @@ export default function App() {
       <main className="flex-1 w-full max-w-4xl flex flex-col items-center justify-center">
         <VerseDisplay
           verse={verse}
-          expectedWords={expectedWords}
-          heardWords={heardWords}
           state={state}
           confidence={confidence}
         />
@@ -143,12 +92,6 @@ export default function App() {
           {recording ? "إيقاف" : "ابدأ التلاوة"}
         </button>
       </main>
-
-      <audio
-        ref={audioRef}
-        onEnded={handleCorrectionEnded}
-        className="hidden"
-      />
     </div>
   );
 }

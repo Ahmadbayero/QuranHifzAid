@@ -146,7 +146,7 @@ class InferenceSession:
             elif event.type == EventType.SUSPECTED_MISTAKE:
                 result.append(self._tracker_event(MessageType.SUSPECTED_MISTAKE, event))
             elif event.type == EventType.MISTAKE:
-                result.append(self._tracker_event(MessageType.CONFIRMED_MISTAKE, event))
+                pass
             elif event.type == EventType.SKIP:
                 result.append(self._tracker_event(MessageType.SKIP, event))
             elif event.type == EventType.REPETITION:

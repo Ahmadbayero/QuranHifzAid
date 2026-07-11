@@ -121,7 +121,7 @@ class QuranIndex:
         bounded = min(max(flat_idx, 0), len(self.flat_words) - 1)
         position = self.position(bounded)
         verse = self.verses[position.verse_idx]
-        return {
+        payload = {
             "surah": verse["surah"],
             "surah_name": verse["surah_name"],
             "ayah": verse["ayah"],
@@ -129,6 +129,18 @@ class QuranIndex:
             "word_index": position.word_idx,
             "flat_index": bounded,
         }
+        next_verse_idx = position.verse_idx + 1
+        if next_verse_idx < len(self.verses):
+            nv = self.verses[next_verse_idx]
+            payload["next_verse"] = {
+                "surah": nv["surah"],
+                "surah_name": nv["surah_name"],
+                "ayah": nv["ayah"],
+                "text": nv["text"],
+            }
+        else:
+            payload["next_verse"] = None
+        return payload
 
     def __len__(self) -> int:
         return len(self.flat_words)

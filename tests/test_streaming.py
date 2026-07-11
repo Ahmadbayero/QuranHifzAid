@@ -39,7 +39,7 @@ def test_session_uses_canonical_payload_after_lock():
     assert session.state == SessionState.LOCKED
 
 
-def test_confirmed_mistake_emitted_without_correction():
+def test_mistake_does_not_block_tracking():
     index = QuranIndex()
     session = InferenceSession(index)
     session.start(2)
@@ -48,10 +48,13 @@ def test_confirmed_mistake_emitted_without_correction():
         words.extend(verse["norm"].split())
     session.accept_hypothesis(2, " ".join(words), final=True)
     events = session.accept_hypothesis(2, "قطار سياره", final=True)
-    assert sum(event.type == MessageType.CONFIRMED_MISTAKE for event in events) == 1
+    assert sum(event.type == MessageType.CONFIRMED_MISTAKE for event in events) == 0
     assert sum(event.type == MessageType.CORRECTION for event in events) == 0
     assert session.state != SessionState.CORRECTING
-    assert session.state != SessionState.IDLE
+    assert session.accept_hypothesis(2, "خطا جديد", final=True) != [] or session.state in {
+        SessionState.LOCKED,
+        SessionState.LOST,
+    }
 
 
 def test_correction_completion_rotates_epoch():

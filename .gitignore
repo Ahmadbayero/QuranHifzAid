@@ -14,6 +14,10 @@ Youtube/
 # Models (too large for git)
 models/
 
+# Large data files
+data/*.parquet
+data/train_manifest.json
+
 # OS
 .DS_Store
 

@@ -3,16 +3,19 @@ import type { VersePayload } from "../types";
 
 interface Props {
   verse: VersePayload | null;
-  expectedWords: string[];
-  heardWords: string[];
   state: string;
   confidence: number;
 }
 
-export function VerseDisplay({ verse, expectedWords, heardWords, state, confidence }: Props) {
+export function VerseDisplay({ verse, state, confidence }: Props) {
   const words = useMemo(() => {
     if (!verse) return [];
     return verse.text.split(/\s+/).filter(Boolean);
+  }, [verse]);
+
+  const nextWords = useMemo(() => {
+    if (!verse?.next_verse) return [];
+    return verse.next_verse.text.split(/\s+/).filter(Boolean);
   }, [verse]);
 
   const currentWord = verse?.word_index ?? -1;
@@ -27,7 +30,7 @@ export function VerseDisplay({ verse, expectedWords, heardWords, state, confiden
   };
 
   return (
-    <div className="flex flex-col items-center gap-6 px-4 py-8">
+    <div className="flex flex-col items-center gap-8 px-4 py-8">
       {verse && (
         <div className="text-center">
           <span className="text-sm text-slate-500">
@@ -47,7 +50,6 @@ export function VerseDisplay({ verse, expectedWords, heardWords, state, confiden
             let className = "text-slate-300";
             if (i < currentWord) className = "text-emerald-400";
             else if (i === currentWord) className = "text-amber-400 font-bold";
-            else if (state === "correcting") className = "text-red-400";
             return (
               <span key={i} className={`${className} mx-1`}>
                 {word}
@@ -61,17 +63,25 @@ export function VerseDisplay({ verse, expectedWords, heardWords, state, confiden
         )}
       </div>
 
-      {state === "correcting" && expectedWords.length > 0 && (
-        <div className="rounded-lg bg-red-950/40 border border-red-800/50 px-6 py-4 max-w-2xl">
-          <p className="text-red-300 text-sm mb-2">المتوقع:</p>
-          <p className="text-2xl text-red-200 text-right" dir="rtl">
-            {expectedWords.join(" ")}
-          </p>
-          {heardWords.length > 0 && (
-            <p className="text-red-500/70 text-sm mt-2 text-right" dir="rtl">
-              سُمع: {heardWords.join(" ")}
-            </p>
-          )}
+      {verse?.next_verse && nextWords.length > 0 && (
+        <div className="w-full max-w-3xl border-t border-slate-800 pt-6">
+          <div className="text-center mb-3">
+            <span className="text-xs text-slate-600">
+              التالي: {verse.next_verse.surah_name} — {verse.next_verse.surah}:{verse.next_verse.ayah}
+            </span>
+          </div>
+          <div
+            className="text-2xl leading-loose text-right text-slate-500"
+            dir="rtl"
+            lang="ar"
+            style={{ fontFamily: "'Noto Naskh Arabic', 'Amiri', serif" }}
+          >
+            {nextWords.map((word, i) => (
+              <span key={i} className="mx-1">
+                {word}
+              </span>
+            ))}
+          </div>
         </div>
       )}
 
