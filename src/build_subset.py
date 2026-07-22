@@ -87,7 +87,6 @@ def download_reciters(
         print(f"{r}: {counters[r]} files" + (" (exhausted)" if quota[r] > 0 else ""))
     return samples
 
-
 def write_manifests(samples: list[dict], val_frac: float, seed: int) -> None:
     """Split by unique verse text so no verse leaks between train and val."""
     rng = random.Random(seed)

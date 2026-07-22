@@ -36,10 +36,12 @@ def test_session_uses_canonical_payload_after_lock():
     positions = [event for event in events if event.type == MessageType.POSITION]
     assert positions
     assert positions[0].payload["text"]
+    assert positions[0].payload["next_verse"]
+    assert positions[0].payload["next_verse"]["text"]
     assert session.state == SessionState.LOCKED
 
 
-def test_mistake_does_not_block_tracking():
+def test_mismatch_does_not_enter_correction_or_block_asr():
     index = QuranIndex()
     session = InferenceSession(index)
     session.start(2)
@@ -48,13 +50,72 @@ def test_mistake_does_not_block_tracking():
         words.extend(verse["norm"].split())
     session.accept_hypothesis(2, " ".join(words), final=True)
     events = session.accept_hypothesis(2, "قطار سياره", final=True)
-    assert sum(event.type == MessageType.CONFIRMED_MISTAKE for event in events) == 0
-    assert sum(event.type == MessageType.CORRECTION for event in events) == 0
-    assert session.state != SessionState.CORRECTING
-    assert session.accept_hypothesis(2, "خطا جديد", final=True) != [] or session.state in {
-        SessionState.LOCKED,
-        SessionState.LOST,
-    }
+    assert any(event.type == MessageType.CONFIRMED_MISTAKE for event in events)
+    correction = next(event for event in events if event.type == MessageType.CORRECTION)
+    assert correction.payload["audio_url"]
+    assert session.state == SessionState.CORRECTING
+
+    assert session.accept_hypothesis(2, "الحمد لله", final=True) == []
+    resumed = session.correction_ended(2)
+    assert session.state == SessionState.LOCKED
+    assert resumed[0].epoch == 3
+
+    expected = index.word_at(session.tracker.pos)
+    events = session.accept_hypothesis(3, expected, final=True)
+    assert any(event.type == MessageType.POSITION for event in events)
+    assert session.state == SessionState.LOCKED
+
+
+def test_session_redetects_when_recitation_jumps_to_new_surah():
+    index = QuranIndex()
+    session = InferenceSession(index)
+    session.start(3)
+
+    initial_events = session.accept_hypothesis(3, "قل هو الله احد", final=True)
+    initial_position = next(event for event in initial_events if event.type == MessageType.POSITION)
+    assert initial_position.payload["surah"] == 112
+
+    jumped_events = session.accept_hypothesis(3, "والفجر وليال عشر والشفع والوتر", final=True)
+    assert not any(event.type == MessageType.POSITION for event in jumped_events)
+    assert any(event.type == MessageType.ERROR for event in jumped_events)
+    assert jumped_events[-1].payload["detail"] == "session_jump_blocked"
+    assert session.state == SessionState.LOST
+
+    session.start(4)
+    restarted_events = session.accept_hypothesis(4, "والفجر وليال عشر والشفع والوتر", final=True)
+    restarted_position = next(event for event in restarted_events if event.type == MessageType.POSITION)
+    assert restarted_position.payload["surah"] == 89
+    assert session.state == SessionState.LOCKED
+
+
+def test_skip_across_ayah_triggers_correction():
+    index = QuranIndex()
+    session = InferenceSession(index)
+    session.start(5)
+
+    setup_words = []
+    for v in index.verses:
+        if v["surah"] == 96 and v["ayah"] in (1, 2):
+            setup_words.extend(v["norm"].split())
+            if v["ayah"] == 2:
+                break
+    session.accept_hypothesis(5, " ".join(setup_words), final=True)
+    assert session.state == SessionState.LOCKED
+
+    verse4 = next(v for v in index.verses if v["surah"] == 96 and v["ayah"] == 4)
+    jump_word = verse4["norm"].split()[0]
+    events = session.accept_hypothesis(5, f"{jump_word} علم بالقلم", final=True)
+
+    assert any(e.type == MessageType.CONFIRMED_MISTAKE for e in events)
+    correction = next(e for e in events if e.type == MessageType.CORRECTION)
+    assert correction.payload["audio_url"]
+    assert session.state == SessionState.CORRECTING
+
+    assert session.accept_hypothesis(5, "اقرا", final=True) == []
+
+    resumed = session.correction_ended(5)
+    assert session.state == SessionState.LOCKED
+    assert resumed[0].epoch == 6
 
 
 def test_correction_completion_rotates_epoch():

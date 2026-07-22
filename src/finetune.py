@@ -36,14 +36,17 @@ def load_manifest(path: Path) -> Dataset:
     ds = Dataset.from_list(entries)
     return ds.cast_column("audio", Audio(sampling_rate=SAMPLE_RATE))
 
-
 @dataclass
 class Collator:
     processor: WhisperProcessor
 
     def __call__(self, features: list[dict]) -> dict:
-        input_features = [{"input_features": f["input_features"]} for f in features]
-        batch = self.processor.feature_extractor.pad(input_features, return_tensors="pt")
+        # Compute input_features per-batch (avoids pre-computing all spectrograms in .map())
+        audios = [f["audio"]["array"] for f in features]
+        input_features = self.processor.feature_extractor(
+            audios, sampling_rate=SAMPLE_RATE
+        ).input_features
+        batch = {"input_features": torch.tensor(input_features, dtype=torch.float32)}
         label_features = [{"input_ids": f["labels"]} for f in features]
         labels_batch = self.processor.tokenizer.pad(label_features, return_tensors="pt")
         labels = labels_batch["input_ids"].masked_fill(
@@ -82,17 +85,14 @@ def main() -> int:
     model.config.use_cache = False  # incompatible with checkpointing; re-enabled on save
 
     def prepare(batch: dict) -> dict:
-        audio = batch["audio"]
-        batch["input_features"] = processor.feature_extractor(
-            audio["array"], sampling_rate=audio["sampling_rate"]
-        ).input_features[0]
+        # Only tokenize labels — audio features are computed per-batch in the collator
         batch["labels"] = processor.tokenizer(batch["text"]).input_ids
         return batch
 
     train_ds = load_manifest(DATA_DIR / "train_manifest.json")
     val_ds = load_manifest(DATA_DIR / "val_manifest.json")
     print(f"train: {len(train_ds)}  val: {len(val_ds)}")
-    remove = [c for c in train_ds.column_names if c not in ("input_features", "labels")]
+    remove = [c for c in train_ds.column_names if c not in ("audio", "labels")]
     train_ds = train_ds.map(prepare, remove_columns=remove)
     val_ds = val_ds.map(prepare, remove_columns=remove)
 
@@ -139,6 +139,7 @@ def main() -> int:
         warmup_ratio=0.1,
         num_train_epochs=args.epochs,
         fp16=torch.cuda.is_available(),
+        remove_unused_columns=False,
         eval_strategy="epoch",
         save_strategy="epoch",
         save_total_limit=2,

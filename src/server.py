@@ -6,16 +6,20 @@ Usage:
 import asyncio
 import json
 import logging
-from contextlib import asynccontextmanager
+import os
+import time
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
+import httpx
 import numpy as np
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from jose import jwt, JWTError
 
 from asr import ASR
-from inference import AudioWindowBuffer, InferenceSession, StreamingConfig
+from inference import AudioJob, AudioWindowBuffer, InferenceSession, StreamingConfig
 from protocol import ClientControl, MessageType, SessionEvent, SessionState
 from quran_index import QuranIndex
 
@@ -24,15 +28,73 @@ logger = logging.getLogger("quran_server")
 
 ROOT = Path(__file__).resolve().parent.parent
 CORRECTION_DIR = ROOT / "corrections"
+MANIFEST_PATH = ROOT / "data" / "word_timings.json"
+
+_clip_manifest: dict | None = None
+
+
+def _load_manifest() -> dict:
+    global _clip_manifest
+    if _clip_manifest is None:
+        if MANIFEST_PATH.exists():
+            _clip_manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        else:
+            _clip_manifest = {}
+    return _clip_manifest
+
+
+def _resolve_clip(surah: int, ayah: int, word_index: int) -> Path | None:
+    manifest = _load_manifest()
+    entry = manifest.get("entries", {}).get(f"{surah}:{ayah}")
+    if not entry or "clips" not in entry:
+        clip = CORRECTION_DIR / f"{surah:03d}{ayah:03d}_000.wav"
+        return clip if clip.exists() else None
+    for clip_info in entry["clips"]:
+        if clip_info["word_start_index"] <= word_index <= clip_info["word_end_index"]:
+            clip = CORRECTION_DIR / clip_info["file"]
+            return clip if clip.exists() else None
+    fallback = CORRECTION_DIR / f"{surah:03d}{ayah:03d}_000.wav"
+    return fallback if fallback.exists() else None
+
+DEFAULT_INFERENCE_TOKEN_SECRET = "change-me-in-production"
+INFERENCE_TOKEN_SECRET = os.environ.get("INFERENCE_TOKEN_SECRET", DEFAULT_INFERENCE_TOKEN_SECRET)
+APP_API_URL = os.environ.get("APP_API_URL", "http://localhost:8001")
+APP_API_AUTH_TOKEN = os.environ.get("APP_API_AUTH_TOKEN", "")
+ASR_MODEL_NAME = os.environ.get("ASR_MODEL", "quran-ft")
 
 _asr: ASR | None = None
 _index: QuranIndex | None = None
+_asr_semaphore = asyncio.Semaphore(max(1, int(os.environ.get("ASR_MAX_CONCURRENCY", "1"))))
+_active_sessions = 0
+MAX_AUDIO_CHUNK_BYTES = int(os.environ.get("MAX_AUDIO_CHUNK_BYTES", "65536"))
+SERVER_BUILD = "2026-07-14-events-v2"
+
+
+def verify_token(token: str) -> dict | None:
+    try:
+        return jwt.decode(token, INFERENCE_TOKEN_SECRET, algorithms=["HS256"])
+    except JWTError:
+        return None
+
+
+async def report_usage(user_id: str, session_id: str, seconds: int) -> None:
+    if not APP_API_AUTH_TOKEN or seconds <= 0:
+        return
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            await client.post(
+                f"{APP_API_URL}/api/inference/usage",
+                json={"session_id": session_id, "seconds": seconds},
+                headers={"Authorization": f"Bearer {APP_API_AUTH_TOKEN}"},
+            )
+    except Exception as exc:
+        logger.warning("Failed to report usage: %s", exc)
 
 
 def get_asr() -> ASR:
     global _asr
     if _asr is None:
-        _asr = ASR("quran-ft")
+        _asr = ASR(ASR_MODEL_NAME)
     return _asr
 
 
@@ -45,6 +107,13 @@ def get_index() -> QuranIndex:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    logger.info("Server build: %s", SERVER_BUILD)
+    if INFERENCE_TOKEN_SECRET == DEFAULT_INFERENCE_TOKEN_SECRET:
+        logger.warning("INFERENCE_TOKEN_SECRET is using the default value; inference tokens minted by the app API will be rejected unless both services share the same secret.")
+    logger.info("App API URL: %s", APP_API_URL)
+    logger.info("Configured ASR model: %s", ASR_MODEL_NAME)
+    if not APP_API_AUTH_TOKEN:
+        logger.warning("APP_API_AUTH_TOKEN is not set; usage reporting is disabled.")
     logger.info("Loading Quran index ...")
     get_index()
     logger.info("Loading ASR model ...")
@@ -62,20 +131,31 @@ app.add_middleware(
 )
 
 
+@app.get("/ping")
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "model": "quran-ft"}
+    return {
+        "status": "ok",
+        "build": SERVER_BUILD,
+        "model": ASR_MODEL_NAME,
+        "active_sessions": _active_sessions,
+        "auth": {
+            "inference_token_secret_configured": INFERENCE_TOKEN_SECRET != DEFAULT_INFERENCE_TOKEN_SECRET,
+            "app_api_url": APP_API_URL,
+            "app_api_auth_configured": bool(APP_API_AUTH_TOKEN),
+        },
+    }
 
 
 @app.get("/api/corrections/{surah}/{ayah}/{word_index}")
 async def correction_clip(surah: int, ayah: int, word_index: int):
-    clip = CORRECTION_DIR / f"{surah:03d}{ayah:03d}_{word_index:03d}.wav"
-    if clip.exists():
+    clip = _resolve_clip(surah, ayah, word_index)
+    if clip and clip.exists():
         return FileResponse(clip, media_type="audio/wav")
     whole = ROOT / "000_versebyverse" / f"{surah:03d}{ayah:03d}.mp3"
     if whole.exists():
         return FileResponse(whole, media_type="audio/mpeg")
-    return {"error": "correction audio not found"}
+    raise HTTPException(status_code=404, detail="correction audio not found")
 
 
 def _transcribe_sync(audio: np.ndarray) -> str:
@@ -83,12 +163,37 @@ def _transcribe_sync(audio: np.ndarray) -> str:
 
 
 async def _transcribe(audio: np.ndarray) -> str:
-    return await asyncio.to_thread(_transcribe_sync, audio)
+    async with _asr_semaphore:
+        worker = asyncio.create_task(asyncio.to_thread(_transcribe_sync, audio))
+        try:
+            return await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            await worker
+            raise
 
 
 @app.websocket("/ws")
-async def websocket_endpoint(ws: WebSocket):
+async def websocket_endpoint(
+    ws: WebSocket,
+    token: str = Query(default=""),
+):
+    global _active_sessions
+
+    if not token:
+        await ws.close(code=4401, reason="Missing inference token")
+        return
+    claims = verify_token(token)
+    if not claims:
+        await ws.close(code=4403, reason="Invalid or expired inference token")
+        return
+
+    user_id = claims.get("sub", "")
+    session_id = claims.get("sid", "")
+    allowed_seconds = claims.get("sec", 0)
+    listening_start: float | None = None
+
     await ws.accept()
+    _active_sessions += 1
     index = get_index()
     session = InferenceSession(index)
     config = StreamingConfig()
@@ -96,23 +201,43 @@ async def websocket_endpoint(ws: WebSocket):
     epoch = 0
     transcribe_lock = asyncio.Lock()
     pending_job = None
+    queued_job = None
 
     async def send_events(events: list[SessionEvent]) -> None:
         for event in events:
+            logger.info("sending event: type=%s state=%s epoch=%d sequence=%d", event.type.value, event.state.value, event.epoch, event.sequence)
             await ws.send_json(event.to_dict())
 
-    async def run_transcription(audio: np.ndarray, job_epoch: int, final: bool) -> None:
-        nonlocal pending_job
-        async with transcribe_lock:
-            if session.epoch != job_epoch or session.state == SessionState.IDLE:
-                return
-            text = await _transcribe(audio)
-            logger.debug("transcribed: %r (final=%s)", text, final)
-            events = session.accept_hypothesis(job_epoch, text, final=final)
-            if events:
-                logger.debug("events: %s", [e.type.value for e in events])
-            await send_events(events)
-        pending_job = None
+    async def schedule_transcription(job: AudioJob) -> None:
+        nonlocal pending_job, queued_job
+        if pending_job and not pending_job.done():
+            if job.final or queued_job is None or not queued_job.final:
+                queued_job = job
+                logger.debug("queued audio job: epoch=%d final=%s samples=%d", job.epoch, job.final, len(job.audio))
+            return
+        pending_job = asyncio.create_task(run_transcription(job))
+
+    async def run_transcription(job: AudioJob) -> None:
+        nonlocal pending_job, queued_job
+        next_job = None
+        try:
+            async with transcribe_lock:
+                if session.epoch != job.epoch or session.state == SessionState.IDLE:
+                    return
+                text = await _transcribe(job.audio)
+                logger.debug("transcribed: %r (final=%s)", text, job.final)
+                events = session.accept_hypothesis(job.epoch, text, final=job.final)
+                logger.info("inference events: %s", [e.type.value for e in events])
+                await send_events(events)
+        finally:
+            if queued_job is not None:
+                candidate = queued_job
+                queued_job = None
+                if session.epoch == candidate.epoch and session.state != SessionState.IDLE:
+                    next_job = candidate
+            pending_job = None
+            if next_job is not None:
+                pending_job = asyncio.create_task(run_transcription(next_job))
 
     try:
         while True:
@@ -123,22 +248,41 @@ async def websocket_endpoint(ws: WebSocket):
             text_data = raw.get("text")
             bytes_data = raw.get("bytes")
 
+            if listening_start is not None and int(time.monotonic() - listening_start) >= allowed_seconds:
+                await ws.send_json({"type": "error", "detail": "Session quota exhausted"})
+                await ws.close(code=4408, reason="Session quota exhausted")
+                break
+
             if text_data:
-                msg = json.loads(text_data)
-                logger.debug("control: %s", msg)
                 try:
+                    msg = json.loads(text_data)
                     control = ClientControl.from_dict(msg)
-                except ValueError as exc:
+                except (json.JSONDecodeError, ValueError) as exc:
                     await ws.send_json({"type": "error", "detail": str(exc)})
                     continue
+                logger.debug("control: %s", msg)
 
                 if control.action == "start":
                     epoch += 1
                     audio_buffer.reset()
+                    queued_job = None
                     events = session.start(epoch)
                     logger.info("session started, epoch=%d", epoch)
+                    listening_start = time.monotonic()
                     await send_events(events)
                 elif control.action == "stop":
+                    if listening_start is not None:
+                        elapsed = int(time.monotonic() - listening_start)
+                        listening_start = None
+                        asyncio.create_task(report_usage(user_id, session_id, elapsed))
+                    final_job = audio_buffer.flush(session.epoch)
+                    if final_job is not None:
+                        queued_job = None
+                        if pending_job and not pending_job.done():
+                            pending_job.cancel()
+                            with suppress(asyncio.CancelledError):
+                                await pending_job
+                        await run_transcription(final_job)
                     events = session.stop()
                     await send_events(events)
                 elif control.action == "correction_ended":
@@ -147,6 +291,7 @@ async def websocket_endpoint(ws: WebSocket):
                 elif control.action == "reset":
                     epoch += 1
                     audio_buffer.reset()
+                    queued_job = None
                     session.tracker.reset()
                     session.stabilizer.reset()
                     events = session.start(epoch)
@@ -155,15 +300,14 @@ async def websocket_endpoint(ws: WebSocket):
             elif bytes_data:
                 if session.state == SessionState.IDLE:
                     continue
+                if len(bytes_data) > MAX_AUDIO_CHUNK_BYTES:
+                    await ws.send_json({"type": "error", "detail": "audio chunk is too large"})
+                    continue
                 job = audio_buffer.push_pcm16(bytes_data, session.epoch)
                 if job is None:
                     continue
                 logger.debug("audio job: epoch=%d final=%s samples=%d", job.epoch, job.final, len(job.audio))
-                if pending_job and not pending_job.done():
-                    pending_job.cancel()
-                pending_job = asyncio.create_task(
-                    run_transcription(job.audio, job.epoch, job.final)
-                )
+                await schedule_transcription(job)
 
     except WebSocketDisconnect:
         logger.info("Client disconnected")
@@ -173,3 +317,13 @@ async def websocket_endpoint(ws: WebSocket):
             await ws.send_json({"type": "error", "detail": str(exc)})
         except Exception:
             pass
+    finally:
+        queued_job = None
+        if pending_job and not pending_job.done():
+            pending_job.cancel()
+            with suppress(asyncio.CancelledError):
+                await pending_job
+        if listening_start is not None:
+            elapsed = int(time.monotonic() - listening_start)
+            await report_usage(user_id, session_id, elapsed)
+        _active_sessions -= 1

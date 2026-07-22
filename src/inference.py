@@ -7,7 +7,15 @@ from normalize import words as normalize_words
 from protocol import MessageType, SessionEvent, SessionState
 from quran_index import QuranIndex
 from streaming import HypothesisStabilizer
+from r2 import correction_clip_url
 from tracker import Event, EventType, Tracker
+
+
+def _correction_audio_url(surah: int, ayah: int, word_index: int) -> str:
+    url = correction_clip_url(surah, ayah, word_index)
+    if url:
+        return url
+    return f"/api/corrections/{surah}/{ayah}/{word_index}"
 
 
 @dataclass(frozen=True)
@@ -84,8 +92,20 @@ class AudioWindowBuffer:
         window = int(self.config.window_seconds * self.config.sample_rate)
         return self._samples[-window:].copy()
 
+    def flush(self, epoch: int) -> AudioJob | None:
+        min_speech = int(self.config.min_speech_seconds * self.config.sample_rate)
+        if self._speech_samples < min_speech or len(self._samples) == 0:
+            self.reset()
+            return None
+        job = AudioJob(epoch, self._window(), True, time.monotonic())
+        self.reset()
+        return job
+
 
 class InferenceSession:
+    REDETECT_BACKTRACK_WORDS = 48
+    REDETECT_FORWARD_WORDS = 220
+
     def __init__(self, index: QuranIndex, epoch: int = 0):
         self.index = index
         self.epoch = epoch
@@ -94,6 +114,8 @@ class InferenceSession:
         self.tracker = Tracker(index)
         self.stabilizer = HypothesisStabilizer()
         self.correction_position: int | None = None
+        self.last_position: int | None = None
+        self.furthest_position: int | None = None
 
     def start(self, epoch: int) -> list[SessionEvent]:
         self.epoch = epoch
@@ -102,6 +124,8 @@ class InferenceSession:
         self.tracker.reset()
         self.stabilizer.reset()
         self.correction_position = None
+        self.last_position = None
+        self.furthest_position = None
         return [self._event(MessageType.STATE, {"detail": "listening"})]
 
     def stop(self) -> list[SessionEvent]:
@@ -109,21 +133,32 @@ class InferenceSession:
         return [self._event(MessageType.STATE, {"detail": "stopped"})]
 
     def accept_hypothesis(self, epoch: int, text: str, final: bool = False) -> list[SessionEvent]:
-        if epoch != self.epoch or self.state == SessionState.IDLE:
+        if epoch != self.epoch or self.state in {SessionState.IDLE, SessionState.CORRECTING}:
             return []
         normalized = normalize_words(text)
         stable = self.stabilizer.update(normalized, final=final)
         if not stable:
+            if final:
+                redetected, handled = self._attempt_redetect_from_final(normalized)
+                if handled:
+                    return redetected
             if not self.tracker.locked:
-                self.state = SessionState.DETECTING
+                if self.state != SessionState.DETECTING:
+                    self.state = SessionState.DETECTING
+                    return [self._event(MessageType.STATE, {"detail": "detecting"})]
             return []
-        return self._translate(self.tracker.feed_words(stable))
+        events = self._translate(self.tracker.feed_words(stable))
+        if final and not any(event.type == MessageType.POSITION for event in events):
+            redetected, handled = self._attempt_redetect_from_final(normalized)
+            if handled:
+                return redetected
+        if not events and not self.tracker.locked and self.state != SessionState.DETECTING:
+            self.state = SessionState.DETECTING
+            return [self._event(MessageType.STATE, {"detail": "detecting"})]
+        return events
 
     def hesitation(self) -> list[SessionEvent]:
-        event = self.tracker.hesitation()
-        if event is None or self.state == SessionState.CORRECTING:
-            return []
-        return [self._tracker_event(MessageType.HESITATION, event)]
+        return []
 
     def correction_ended(self, epoch: int) -> list[SessionEvent]:
         if epoch != self.epoch or self.state != SessionState.CORRECTING:
@@ -140,19 +175,41 @@ class InferenceSession:
         for event in events:
             if event.type == EventType.LOCKED:
                 self.state = SessionState.LOCKED
+                self._remember_position(event.flat_idx)
                 result.append(self._tracker_event(MessageType.POSITION, event))
             elif event.type == EventType.ADVANCED:
+                self._remember_position(event.flat_idx)
                 result.append(self._tracker_event(MessageType.POSITION, event))
             elif event.type == EventType.SUSPECTED_MISTAKE:
+                self._remember_position(event.flat_idx)
                 result.append(self._tracker_event(MessageType.SUSPECTED_MISTAKE, event))
             elif event.type == EventType.MISTAKE:
-                pass
+                self.state = SessionState.CORRECTING
+                self.correction_position = event.flat_idx
+                self._remember_position(event.flat_idx)
+                result.append(self._tracker_event(MessageType.CONFIRMED_MISTAKE, event))
+                result.append(self._correction_event(event))
+                break
             elif event.type == EventType.SKIP:
-                result.append(self._tracker_event(MessageType.SKIP, event))
+                skipped_start = max(0, event.flat_idx - len(event.expected) - len(event.heard))
+                self.state = SessionState.CORRECTING
+                self.correction_position = skipped_start
+                self._remember_position(skipped_start)
+                result.append(self._tracker_event(MessageType.CONFIRMED_MISTAKE, Event(
+                    EventType.MISTAKE,
+                    skipped_start,
+                    detail=event.detail,
+                    expected=event.expected,
+                    heard=event.heard,
+                    confidence=event.confidence,
+                )))
+                result.append(self._correction_event(event, flat_idx=skipped_start, word_count=len(event.expected)))
+                break
             elif event.type == EventType.REPETITION:
-                result.append(self._tracker_event(MessageType.REPETITION, event))
+                continue
             elif event.type == EventType.LOST:
                 self.state = SessionState.LOST
+                self._remember_position(event.flat_idx)
                 result.append(self._tracker_event(MessageType.STATE, event))
         return result
 
@@ -169,12 +226,51 @@ class InferenceSession:
         )
         return self._event(message_type, payload)
 
-    def _correction_event(self, event: Event) -> SessionEvent:
-        payload = self.index.verse_payload(event.flat_idx)
+    def _remember_position(self, flat_idx: int) -> None:
+        bounded = min(max(flat_idx, 0), len(self.index) - 1)
+        self.last_position = bounded
+        if self.furthest_position is None:
+            self.furthest_position = bounded
+        else:
+            self.furthest_position = max(self.furthest_position, bounded)
+
+    def _candidate_within_session_window(self, candidate_pos: int, word_count: int) -> bool:
+        if self.furthest_position is None:
+            return True
+        reference = self.last_position if self.last_position is not None else self.furthest_position
+        lower_bound = max(0, reference - self.REDETECT_BACKTRACK_WORDS)
+        forward_window = max(self.REDETECT_FORWARD_WORDS, word_count * 18)
+        upper_bound = min(len(self.index) - 1, self.furthest_position + forward_window)
+        return lower_bound <= candidate_pos <= upper_bound
+
+    def _attempt_redetect_from_final(self, words: list[str]) -> tuple[list[SessionEvent], bool]:
+        if len(words) < Tracker.MIN_LOCK_WORDS:
+            return [], False
+        fresh_tracker = Tracker(self.index)
+        tracker_events = fresh_tracker.feed_words(words)
+        if not fresh_tracker.locked:
+            return [], False
+        if self.tracker.locked and fresh_tracker.pos == self.tracker.pos:
+            return [], False
+        if not self._candidate_within_session_window(fresh_tracker.pos, len(words)):
+            self.state = SessionState.LOST
+            return [
+                self._event(MessageType.STATE, {"detail": "session_jump_blocked"}),
+                self._event(MessageType.ERROR, {"detail": "session_jump_blocked"}),
+            ], True
+        self.tracker = fresh_tracker
+        self.stabilizer.reset()
+        return self._translate(tracker_events), True
+
+    def _correction_event(self, event: Event, flat_idx: int | None = None, word_count: int | None = None) -> SessionEvent:
+        correction_idx = event.flat_idx if flat_idx is None else flat_idx
+        payload = self.index.verse_payload(correction_idx)
         payload.update(
             {
                 "expected": event.expected,
-                "audio_url": f"/api/corrections/{payload['surah']}/{payload['ayah']}/{payload['word_index']}",
+                "heard": event.heard,
+                "detail": event.detail,
+                "audio_url": _correction_audio_url(payload['surah'], payload['ayah'], payload['word_index']),
             }
         )
         return self._event(MessageType.CORRECTION, payload)

@@ -19,21 +19,17 @@ export type MessageType =
   | "error"
   | "pause_audio";
 
-export interface NextVerse {
+export interface CanonicalVerse {
   surah: number;
   surah_name: string;
   ayah: number;
   text: string;
 }
 
-export interface VersePayload {
-  surah: number;
-  surah_name: string;
-  ayah: number;
-  text: string;
+export interface VersePayload extends CanonicalVerse {
   word_index: number;
   flat_index: number;
-  next_verse: NextVerse | null;
+  next_verse?: CanonicalVerse | null;
   detail?: string;
   expected?: string[];
   heard?: string[];

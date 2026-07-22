@@ -21,7 +21,6 @@ _FOLD = {
     "\u0626": "\u064A",  # yeh hamza -> yaa
 }
 
-
 def normalize(text: str) -> str:
     """Normalize Arabic text: strip diacritics, fold letter variants."""
     text = unicodedata.normalize("NFC", text)

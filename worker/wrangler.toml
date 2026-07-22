@@ -1,0 +1,7 @@
+name = "quran-hifz-proxy"
+main = "index.js"
+compatibility_date = "2024-09-01"
+
+# Secrets (set via wrangler, NOT here):
+#   wrangler secret put RUNPOD_ENDPOINT_ID
+#   wrangler secret put RUNPOD_API_KEY

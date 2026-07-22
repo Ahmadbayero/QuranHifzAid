@@ -2,9 +2,13 @@
 set -euo pipefail
 
 # ──────────────────────────────────────────────────────────────
-# Quran Hifz Aid — Split Deployment
-#   GPU Server: RunPod / Lambda Labs (Docker, WebSocket + model)
-#   Frontend:   Netlify CDN (React, connects to GPU server)
+# Quran Hifz Aid — Serverless Deployment
+#   Backend:    RunPod Serverless (Load Balancer, scale-to-zero GPU)
+#   Proxy:      Cloudflare Worker (injects RunPod auth for browser WS)
+#   App API:    FastAPI service (auth, billing, usage)
+#   Frontend:   Netlify CDN (React, connects via Worker proxy)
+#   Auth/DB:    Supabase (email/password + Google OAuth)
+#   Billing:    DoDo Payments (subscriptions)
 # ──────────────────────────────────────────────────────────────
 
 IMAGE_NAME="quran-hifz-aid"
@@ -14,24 +18,31 @@ print_usage() {
     cat <<EOF
 Usage: ./deploy.sh <command>
 
-GPU Server (Docker):
-  build         Build the GPU server Docker image
-  run-local     Run GPU container locally (requires nvidia-docker)
-  push-registry Push image to Docker Hub (set DOCKER_USER env var)
-  ssh-deploy    Deploy GPU server via SSH (set REMOTE_HOST env var)
+Serverless Backend (RunPod):
+  build-serverless  Build serverless image (layered on base image)
+  push-serverless   Push serverless image to Docker Hub
+  build             Build the base GPU server Docker image (models + deps)
+  push-registry     Push base image to Docker Hub (set DOCKER_USER env var)
 
 CPU / Local (Docker):
   build-cpu     Build the CPU server Docker image (for local testing on macOS)
   run-cpu       Run CPU container locally on port 8000
 
+App API (FastAPI):
+  run-app-api   Run the app API locally on port 8001
+  build-app-api Build the app API Docker image
+
+Cloudflare Worker (Auth Proxy):
+  deploy-worker Deploy the Cloudflare Worker proxy (requires wrangler)
+
 Frontend (Netlify CDN):
-  build-web     Build the React frontend (set VITE_WS_URL + VITE_API_BASE)
+  build-web     Build the React frontend (set VITE_WS_URL + VITE_API_BASE + VITE_SUPABASE_URL + VITE_APP_API_URL)
   deploy-web    Deploy frontend to Netlify (requires netlify CLI)
 
 Instructions:
-  runpod        Print RunPod GPU deployment instructions
-  lambda        Print Lambda Labs GPU deployment instructions
+  runpod        Print RunPod Serverless deployment instructions
   netlify       Print Netlify frontend deployment instructions
+  app-api       Print App API deployment instructions
 EOF
 }
 
@@ -40,10 +51,44 @@ EOF
 # ──────────────────────────────────────────────────────────────
 
 build() {
-    echo "Building GPU server image $IMAGE_NAME:$IMAGE_TAG (linux/amd64) ..."
+    echo "Building base GPU image $IMAGE_NAME:$IMAGE_TAG (linux/amd64) ..."
+    echo "This includes CUDA, dependencies, and the fine-tuned model."
+    echo "Only needed when dependencies or models change."
     docker build --platform linux/amd64 -t "$IMAGE_NAME:$IMAGE_TAG" .
     echo "Done. Image size:"
     docker images "$IMAGE_NAME:$IMAGE_TAG" --format "{{.Size}}"
+}
+
+build_serverless() {
+    SERVERLESS_TAG="serverless-$(date +%Y%m%d%H%M%S)"
+    echo "Building serverless image (layered on $IMAGE_NAME:$IMAGE_TAG) ..."
+    docker build --platform linux/amd64 -f Dockerfile.serverless \
+        -t "$IMAGE_NAME:serverless" \
+        -t "$IMAGE_NAME:$SERVERLESS_TAG" .
+    echo "Done. Tags: :serverless and :$SERVERLESS_TAG"
+    docker images "$IMAGE_NAME:serverless" --format "{{.Size}}"
+    echo "\n>>> Remember this tag for RunPod: $SERVERLESS_TAG <<<"
+    echo ">>> Or update RunPod endpoint to: yourusername/quran-hifz-aid:$SERVERLESS_TAG <<<"
+}
+
+push_serverless() {
+    if [ -z "${DOCKER_USER:-}" ]; then
+        echo "Error: set DOCKER_USER env var first"
+        echo "  export DOCKER_USER=yourusername"
+        exit 1
+    fi
+    docker tag "$IMAGE_NAME:serverless" "$DOCKER_USER/$IMAGE_NAME:serverless"
+    docker push "$DOCKER_USER/$IMAGE_NAME:serverless"
+    # Also push timestamped tag if it exists
+    LATEST_TS_TAG=$(docker images --format '{{.Tag}}' "$IMAGE_NAME" | grep '^serverless-[0-9]' | sort -r | head -1)
+    if [ -n "$LATEST_TS_TAG" ]; then
+        docker tag "$IMAGE_NAME:$LATEST_TS_TAG" "$DOCKER_USER/$IMAGE_NAME:$LATEST_TS_TAG"
+        docker push "$DOCKER_USER/$IMAGE_NAME:$LATEST_TS_TAG"
+        echo "Pushed: $DOCKER_USER/$IMAGE_NAME:serverless and :$LATEST_TS_TAG"
+        echo "\n>>> Update RunPod endpoint image to: $DOCKER_USER/$IMAGE_NAME:$LATEST_TS_TAG <<<"
+    else
+        echo "Pushed to $DOCKER_USER/$IMAGE_NAME:serverless"
+    fi
 }
 
 run_local() {
@@ -60,7 +105,16 @@ build_cpu() {
 
 run_cpu() {
     echo "Starting CPU container on port 8000 ..."
-    docker run -p 8000:8000 "$IMAGE_NAME:cpu"
+    if [ ! -f api/.env ]; then
+        echo "Error: api/.env not found"
+        echo "Create it first so the inference server gets the local auth settings."
+        exit 1
+    fi
+    docker run --env-file api/.env \
+        -e APP_API_URL="${APP_API_URL:-http://host.docker.internal:8001}" \
+        -v "$(pwd)/corrections:/app/corrections" \
+        -v "$(pwd)/000_versebyverse:/app/000_versebyverse" \
+        -p 8000:8000 "$IMAGE_NAME:cpu"
 }
 
 push_registry() {
@@ -74,42 +128,37 @@ push_registry() {
     echo "Pushed to $DOCKER_USER/$IMAGE_NAME:$IMAGE_TAG"
 }
 
-ssh_deploy() {
-    if [ -z "${REMOTE_HOST:-}" ]; then
-        echo "Error: set REMOTE_HOST env var (e.g. ubuntu@1.2.3.4)"
+deploy_worker() {
+    echo "Deploying Cloudflare Worker proxy ..."
+    cd worker
+    if ! command -v wrangler &>/dev/null; then
+        echo "Error: install wrangler first: npm i -g wrangler"
         exit 1
     fi
-    echo "Deploying GPU server to $REMOTE_HOST ..."
+    wrangler deploy
+    echo "Worker deployed! Set secrets with:"
+    echo "  wrangler secret put RUNPOD_ENDPOINT_ID"
+    echo "  wrangler secret put RUNPOD_API_KEY"
+}
 
-    rsync -avz --progress \
-        --exclude='.venv' --exclude='__pycache__' --exclude='.git' \
-        --exclude='000_images' --exclude='000_versebyverse' \
-        --exclude='recitations' --exclude='Youtube' \
-        --exclude='web' --exclude='*.pyc' \
-        --exclude='.DS_Store' --exclude='*.ipynb' \
-        ./ "$REMOTE_HOST":~/quran-hifz/
+# ──────────────────────────────────────────────────────────────
+# App API (FastAPI — auth, billing, usage)
+# ──────────────────────────────────────────────────────────────
 
-    ssh "$REMOTE_HOST" 'bash -s' <<'REMOTE'
-set -euo pipefail
-cd ~/quran-hifz
+run_app_api() {
+    echo "Starting app API on port 8001 ..."
+    if [ ! -d api/.venv ]; then
+        python3 -m venv api/.venv
+    fi
+    source api/.venv/bin/activate
+    pip install -q -r api/requirements.txt
+    uvicorn api.main:app --host 0.0.0.0 --port 8001 --reload
+}
 
-if ! command -v docker &>/dev/null; then
-    curl -fsSL https://get.docker.com | sh
-    sudo apt-get install -y nvidia-container-toolkit
-    sudo systemctl restart docker
-fi
-
-docker build -t quran-hifz-aid .
-docker stop quran-hifz 2>/dev/null || true
-docker rm quran-hifz 2>/dev/null || true
-docker run --gpus all -d -p 8000:8000 \
-    --name quran-hifz \
-    --restart unless-stopped \
-    quran-hifz-aid
-
-echo "GPU server starting on port 8000..."
-echo "Check logs: docker logs -f quran-hifz"
-REMOTE
+build_app_api() {
+    echo "Building app API Docker image ..."
+    docker build --platform linux/amd64 -f api/Dockerfile -t quran-hifz-app-api:latest .
+    echo "Done."
 }
 
 # ──────────────────────────────────────────────────────────────
@@ -119,12 +168,22 @@ REMOTE
 build_web() {
     echo "Building frontend..."
     if [ -z "${VITE_WS_URL:-}" ]; then
-        echo "Error: set VITE_WS_URL to your GPU server's WebSocket URL"
-        echo "  export VITE_WS_URL='wss://<pod-id>-8000.proxy.runpod.net/ws'"
-        echo "  export VITE_API_BASE='https://<pod-id>-8000.proxy.runpod.net'"
+        echo "Error: set VITE_WS_URL to your Cloudflare Worker URL"
+        echo "  export VITE_WS_URL='wss://quran-hifz-proxy.<sub>.workers.dev/ws'"
+        echo "  export VITE_API_BASE='https://quran-hifz-proxy.<sub>.workers.dev'"
         exit 1
     fi
-    cd web && npm run build
+    if [ -z "${VITE_SUPABASE_URL:-}" ]; then
+        echo "Error: set VITE_SUPABASE_URL to your Supabase project URL"
+        echo "  export VITE_SUPABASE_URL='https://your-project.supabase.co'"
+        exit 1
+    fi
+    if [ -z "${VITE_APP_API_URL:-}" ]; then
+        echo "Error: set VITE_APP_API_URL to your app API URL"
+        echo "  export VITE_APP_API_URL='https://your-app-api.example.com'"
+        exit 1
+    fi
+    (cd web && npm run build)
     echo "Frontend built to web/dist/"
 }
 
@@ -147,75 +206,111 @@ deploy_web() {
 runpod_instructions() {
     cat <<'EOF'
 ═══════════════════════════════════════════════════════════════
- RunPod GPU Server Deployment
+ RunPod Serverless Deployment (Load Balancer)
 ═══════════════════════════════════════════════════════════════
 
-1. Build and push the GPU server image:
+This uses RunPod Serverless with a Load Balancer endpoint.
+GPU workers scale to zero when idle — you only pay when users
+are actively reciting.
+
+1. Build and push the base image (only when deps/models change):
    export DOCKER_USER=yourusername
    ./deploy.sh build
    ./deploy.sh push-registry
 
-2. Go to https://www.runpod.io → Pods → Deploy
+2. Build and push the serverless image (for code changes):
+   ./deploy.sh build-serverless
+   ./deploy.sh push-serverless
 
-3. Select a GPU pod:
-   - GPU: NVIDIA T4 (cheapest, ~$0.25/hr) or RTX 4090 (~$0.40/hr)
-   - Template: "PyTorch" or any CUDA 12.x template
-   - Disk: 5 GB container disk is enough
+3. Go to https://www.runpod.io/console/serverless → New Endpoint
 
-4. Set the pod's Docker image to:
-   yourusername/quran-hifz-aid:latest
+4. Choose "Import from Docker Registry" and enter:
+   yourusername/quran-hifz-aid:serverless-<TIMESTAMP>
+   (Use the timestamped tag printed by push-serverless — RunPod
+    caches by tag, so a new tag forces a fresh pull.)
 
-5. Expose port 8000 (HTTP):
-   - Add a TCP port mapping: 8000 → 8000
+5. Configure the endpoint:
+   - Endpoint Type: Load Balancer
+   - GPU: NVIDIA T4 (cheapest, ~$0.25/hr)
+   - Active Workers: 0  (scale to zero when idle)
+   - Max Workers: 1-3    (depending on expected concurrent users)
+   - Idle Timeout: 300   (5 min, keeps worker warm briefly)
+   - Expose HTTP port 80
 
-6. Start the pod. The server auto-starts on boot.
-   Note your pod URL, e.g.:
-   https://<pod-id>-8000.proxy.runpod.net/
+6. Set backend environment variables on the RunPod endpoint:
+   INFERENCE_TOKEN_SECRET=<same value used by the app API>
+   APP_API_URL=https://<app-api-url>
+   APP_API_AUTH_TOKEN=<same internal token used by the app API>
+   R2_ACCOUNT_ID=<your cloudflare account id>
+   R2_ACCESS_KEY_ID=<r2 access key>
+   R2_SECRET_ACCESS_KEY=<r2 secret key>
+   R2_BUCKET=corrections-versebyverse
 
-7. Deploy the frontend (see ./deploy.sh netlify) with:
-   VITE_WS_URL=wss://<pod-id>-8000.proxy.runpod.net/ws
-   VITE_API_BASE=https://<pod-id>-8000.proxy.runpod.net
+7. Note your Endpoint ID from the URL:
+   https://<ENDPOINT_ID>.api.runpod.ai/ping
+
+8. Deploy the Cloudflare Worker proxy:
+   ./deploy.sh deploy-worker
+   wrangler secret put RUNPOD_ENDPOINT_ID  # enter endpoint ID
+   wrangler secret put RUNPOD_API_KEY      # enter RunPod API key
+
+9. Verify backend auth wiring through the Worker health endpoint:
+   curl https://<worker-url>/api/health
+   # Expect auth.inference_token_secret_configured=true
+
+10. Note the Worker URL, then deploy the frontend:
+   export VITE_WS_URL='wss://<worker-url>/ws'
+   export VITE_API_BASE='https://<worker-url>'
+   export VITE_SUPABASE_URL='https://your-project.supabase.co'
+   export VITE_SUPABASE_ANON_KEY='your-anon-key'
+   export VITE_APP_API_URL='https://your-app-api.example.com'
+   ./deploy.sh deploy-web
 
 ═══════════════════════════════════════════════════════════════
 EOF
 }
 
-lambda_instructions() {
+app_api_instructions() {
     cat <<'EOF'
 ═══════════════════════════════════════════════════════════════
- Lambda Labs GPU Server Deployment
+ App API Deployment (FastAPI — auth, billing, usage)
 ═══════════════════════════════════════════════════════════════
 
-1. Launch a GPU instance:
-   - Go to https://lambdalabs.com → Instances → Launch
-   - GPU: NVIDIA T4 ($0.25/hr) or RTX 6000 Ada
-   - Image: Ubuntu 22.04 + CUDA 12.x
+The app API handles Supabase auth verification, DoDo Payments
+billing, inference token minting, and usage tracking.
 
-2. SSH into the instance, then:
+1. Set up Supabase:
+   - Create a project at https://supabase.com
+   - Run db/schema.sql in the SQL editor
+   - Enable Email auth and Google OAuth provider
+   - Note your project URL, anon key, service key, and JWT secret
 
-   # Install Docker
-   curl -fsSL https://get.docker.com | sh
-   sudo apt-get install -y nvidia-container-toolkit
-   sudo systemctl restart docker
+2. Set up DoDo Payments:
+   - Create products for monthly ($9.99) and yearly ($89.99)
+   - Note the product IDs
+   - Note your API key and webhook key
+   - Set webhook URL to: https://<app-api-url>/webhooks/dodo
 
-   # Pull and run
-   docker pull yourusername/quran-hifz-aid:latest
-   docker run --gpus all -d -p 8000:8000 \
-     --name quran-hifz \
-     --restart unless-stopped \
-     yourusername/quran-hifz-aid:latest
+3. Configure environment:
+   cp api/.env.example api/.env
+   # Edit api/.env with your keys
 
-3. Open port 8000 in Lambda's firewall settings.
+4. Run locally:
+   ./deploy.sh run-app-api
 
-4. Note your server URL: http://<instance-ip>:8000/
+5. Or build and deploy as a container:
+   ./deploy.sh build-app-api
+   # Deploy to your hosting provider of choice
 
-5. Deploy the frontend (see ./deploy.sh netlify) with:
-   VITE_WS_URL=ws://<instance-ip>:8000/ws
-   VITE_API_BASE=http://<instance-ip>:8000
+6. Set the following env vars on the inference backend:
+   INFERENCE_TOKEN_SECRET=<same secret as app API>
+   APP_API_URL=https://<app-api-url>
+   APP_API_AUTH_TOKEN=<service token for usage reporting>
 
 ═══════════════════════════════════════════════════════════════
 EOF
 }
+
 
 netlify_instructions() {
     cat <<'EOF'
@@ -226,9 +321,12 @@ netlify_instructions() {
 1. Install Netlify CLI (if not already):
    npm i -g netlify-cli
 
-2. Set env vars pointing to your GPU server:
-   export VITE_WS_URL='wss://<pod-id>-8000.proxy.runpod.net/ws'
-   export VITE_API_BASE='https://<pod-id>-8000.proxy.runpod.net'
+2. Set env vars:
+   export VITE_WS_URL='wss://quran-hifz-proxy.<sub>.workers.dev/ws'
+   export VITE_API_BASE='https://quran-hifz-proxy.<sub>.workers.dev'
+   export VITE_SUPABASE_URL='https://your-project.supabase.co'
+   export VITE_SUPABASE_ANON_KEY='your-anon-key'
+   export VITE_APP_API_URL='https://your-app-api.example.com'
 
 3. Build and deploy:
    ./deploy.sh deploy-web
@@ -240,24 +338,29 @@ netlify_instructions() {
 4. Your app will be live at:
    https://<your-site>.netlify.app/
 
-   The frontend connects to the GPU server via WebSocket.
-   The GPU server only needs to be running when you're using the app.
+   The frontend connects to the RunPod backend via the
+   Cloudflare Worker proxy. GPU workers scale to zero
+   when idle — you only pay when users are reciting.
 
 ═══════════════════════════════════════════════════════════════
 EOF
 }
 
 case "${1:-}" in
-    build)         build ;;
-    run-local)     run_local ;;
-    build-cpu)     build_cpu ;;
-    run-cpu)       run_cpu ;;
-    push-registry) push_registry ;;
-    ssh-deploy)    ssh_deploy ;;
-    build-web)     build_web ;;
-    deploy-web)    deploy_web ;;
-    runpod)        runpod_instructions ;;
-    lambda)        lambda_instructions ;;
-    netlify)       netlify_instructions ;;
-    *)             print_usage; exit 1 ;;
+    build)             build ;;
+    build-serverless)  build_serverless ;;
+    push-serverless)   push_serverless ;;
+    run-local)         run_local ;;
+    build-cpu)         build_cpu ;;
+    run-cpu)           run_cpu ;;
+    push-registry)     push_registry ;;
+    deploy-worker)     deploy_worker ;;
+    run-app-api)       run_app_api ;;
+    build-app-api)     build_app_api ;;
+    build-web)         build_web ;;
+    deploy-web)        deploy_web ;;
+    runpod)            runpod_instructions ;;
+    netlify)           netlify_instructions ;;
+    app-api)           app_api_instructions ;;
+    *)                 print_usage; exit 1 ;;
 esac

@@ -18,12 +18,14 @@ COPY requirements-server.txt .
 RUN pip install --upgrade pip && pip install -r requirements-server.txt
 
 COPY data/quran.json data/quran.json
-COPY models/quran-ft/ models/quran-ft/
+COPY data/word_timings.json data/word_timings.json
+COPY models/quran-ft-v3/ models/quran-ft-v3/
 COPY src/ src/
 
 ENV PYTHONPATH=/app/src \
     CT2_USE_CUDA=1 \
-    ASR_DEVICE=cuda
+    ASR_DEVICE=cuda \
+    ASR_MODEL=quran-ft-v3
 EXPOSE 8000
 
 CMD ["uvicorn", "src.server:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,0 +1,148 @@
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from api.supabase_client import get_supabase
+from api.config import settings
+from api.tokens import mint_inference_token
+
+
+def _get_or_create_profile(user_id: str, email: str | None = None):
+    sb = get_supabase()
+    res = sb.table("profiles").select("*").eq("user_id", user_id).execute()
+    if res.data:
+        if email and res.data[0].get("email") != email:
+            sb.table("profiles").update({"email": email}).eq("user_id", user_id).execute()
+            res = sb.table("profiles").select("*").eq("user_id", user_id).execute()
+        return res.data[0]
+    sb.table("profiles").insert({
+        "user_id": user_id,
+        "email": email or "",
+        "free_seconds_remaining": settings.free_trial_seconds,
+    }).execute()
+    res = sb.table("profiles").select("*").eq("user_id", user_id).execute()
+    return res.data[0] if res.data else None
+
+
+def get_subscription(user_id: str) -> dict | None:
+    sb = get_supabase()
+    res = sb.table("subscriptions").select("*").eq("user_id", user_id).execute()
+    if not res.data:
+        return None
+    sub = res.data[0]
+    if sub.get("status") != "active":
+        return None
+    if sub.get("current_period_end"):
+        end = sub["current_period_end"]
+        if isinstance(end, str):
+            end = datetime.fromisoformat(end.replace("Z", "+00:00"))
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        if end < datetime.now(timezone.utc):
+            return None
+    return sub
+
+
+def _current_quota_window() -> tuple[str, str]:
+    now = datetime.now(timezone.utc)
+    period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if period_start.month == 12:
+        period_end = period_start.replace(year=period_start.year + 1, month=1)
+    else:
+        period_end = period_start.replace(month=period_start.month + 1)
+    return period_start.isoformat(), period_end.isoformat()
+
+
+def get_remaining_seconds(user_id: str, email: str | None = None) -> dict:
+    sb = get_supabase()
+    profile = _get_or_create_profile(user_id, email)
+    free_remaining = profile.get("free_seconds_remaining", 0) if profile else 0
+
+    sub = get_subscription(user_id)
+    if sub:
+        period_start, period_end = _current_quota_window()
+        used = 0
+        res = sb.table("usage_ledger").select("seconds").eq("user_id", user_id).gte("created_at", period_start).lt("created_at", period_end).execute()
+        used = sum(r["seconds"] for r in res.data) if res.data else 0
+        paid_remaining = max(0, settings.monthly_quota_seconds - used)
+        return {
+            "free_remaining": free_remaining,
+            "paid_remaining": paid_remaining,
+            "total_remaining": free_remaining + paid_remaining,
+            "has_subscription": True,
+            "plan": sub.get("plan_code", "monthly"),
+            "period_end": sub.get("current_period_end"),
+        }
+
+    return {
+        "free_remaining": free_remaining,
+        "paid_remaining": 0,
+        "total_remaining": free_remaining,
+        "has_subscription": False,
+        "plan": None,
+        "period_end": None,
+    }
+
+
+def request_inference_session(user_id: str, email: str | None = None) -> dict:
+    entitlement = get_remaining_seconds(user_id, email)
+    total = entitlement["total_remaining"]
+    if total <= 0:
+        return {"allowed": False, "reason": "no_quota", "entitlement": entitlement}
+
+    session_id = f"sess_{uuid4().hex}"
+    allowed_seconds = min(total, 600)
+    token = mint_inference_token(user_id, session_id, allowed_seconds)
+
+    sb = get_supabase()
+    sb.table("inference_sessions").insert({
+        "session_id": session_id,
+        "user_id": user_id,
+        "allowed_seconds": allowed_seconds,
+        "status": "pending",
+    }).execute()
+
+    return {
+        "allowed": True,
+        "token": token,
+        "session_id": session_id,
+        "allowed_seconds": allowed_seconds,
+        "entitlement": entitlement,
+    }
+
+
+def record_usage(user_id: str, session_id: str, seconds: int) -> dict:
+    sb = get_supabase()
+    entitlement = get_remaining_seconds(user_id)
+    free_remaining = entitlement["free_remaining"]
+
+    free_used = min(seconds, free_remaining)
+    paid_used = seconds - free_used
+
+    if free_used > 0:
+        sb.table("profiles").update({
+            "free_seconds_remaining": free_remaining - free_used
+        }).eq("user_id", user_id).execute()
+
+    sb.table("usage_ledger").insert({
+        "user_id": user_id,
+        "session_id": session_id,
+        "seconds": seconds,
+        "free_seconds": free_used,
+        "paid_seconds": paid_used,
+    }).execute()
+
+    sb.table("inference_sessions").update({
+        "status": "completed",
+        "actual_seconds": seconds,
+    }).eq("session_id", session_id).execute()
+
+    return get_remaining_seconds(user_id)
+
+
+def record_usage_for_session(session_id: str, seconds: int) -> dict:
+    sb = get_supabase()
+    session = sb.table("inference_sessions").select("user_id").eq("session_id", session_id).execute()
+    if not session.data:
+        raise ValueError("Unknown session_id")
+    user_id = session.data[0]["user_id"]
+    return record_usage(user_id, session_id, seconds)

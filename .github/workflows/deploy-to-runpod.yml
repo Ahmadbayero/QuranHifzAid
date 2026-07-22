@@ -1,44 +1,44 @@
-name: Deploy to RunPod
+name: Test and Release Backend
 
 on:
   push:
     branches: [main]
     paths:
       - 'src/**'
+      - 'tests/**'
       - 'data/quran.json'
       - 'requirements-server.txt'
+      - 'Dockerfile.serverless'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: runpod-production
+  cancel-in-progress: true
 
 jobs:
-  deploy:
+  release:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Deploy to RunPod via SSH
-        uses: appleboy/ssh-action@v1
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          host: ${{ secrets.RUNPOD_SSH_HOST }}
-          port: ${{ secrets.RUNPOD_SSH_PORT }}
-          username: root
-          key: ${{ secrets.RUNPOD_SSH_KEY }}
-          script: |
-            set -e
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements-server.txt
 
-            # Clone or pull the latest code
-            if [ -d /tmp/quran-hifz ]; then
-              cd /tmp/quran-hifz
-              git pull
-            else
-              cd /tmp
-              git clone https://github.com/${{ github.repository }}.git quran-hifz
-              cd quran-hifz
-            fi
+      - name: Install test dependencies
+        run: pip install -r requirements-server.txt pytest
 
-            # Copy updated source files into the app
-            cp -f src/*.py /app/src/
-            cp -f data/quran.json /app/data/quran.json 2>/dev/null || true
+      - name: Run tests
+        run: pytest -q
 
-            # Restart the server process
-            # Kill uvicorn — RunPod will auto-restart the pod with updated files
-            pkill -f uvicorn || true
+      - name: Create RunPod deployment release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "backend-${GITHUB_SHA::7}" --target "$GITHUB_SHA" --generate-notes

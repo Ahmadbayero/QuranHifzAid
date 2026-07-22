@@ -1,14 +1,90 @@
-import { useCallback, useRef, useState } from "react";
-import { Mic, MicOff, AlertCircle } from "lucide-react";
-import { useWebSocket, useAudioCapture } from "./hooks/useWebSocket";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Mic, MicOff, AlertCircle, Loader2 } from "lucide-react";
+import { useWebSocket, useAudioCapture, useInternetQuality } from "./hooks/useWebSocket";
 import { VerseDisplay } from "./components/VerseDisplay";
+import { SubscriptionBar } from "./components/SubscriptionBar";
+import { AuthScreen } from "./components/AuthScreen";
+import { StatusToasts } from "./components/StatusToasts";
+import { UserMenu } from "./components/UserMenu";
+import { useAuth } from "./hooks/useAuth";
+import { getMe, requestInferenceSession, type Entitlement } from "./lib/api";
 import type { ServerEvent, VersePayload } from "./types";
 
+function recordingStateEnabled(state: string) {
+  return state !== "idle" && state !== "correcting";
+}
+
+const INFERENCE_API_BASE = import.meta.env.VITE_API_BASE ?? window.location.origin;
+
+function resolveCorrectionAudioUrl(audioUrl?: string) {
+  if (!audioUrl) return null;
+  return new URL(audioUrl, INFERENCE_API_BASE).toString();
+}
+
+
 export default function App() {
+  const { user, loading } = useAuth();
   const [verse, setVerse] = useState<VersePayload | null>(null);
+  const [issueVerse, setIssueVerse] = useState<VersePayload | null>(null);
   const [state, setState] = useState("idle");
   const [confidence, setConfidence] = useState(0);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
+  const [inferenceToken, setInferenceToken] = useState<string | null>(null);
+  const [fetchingToken, setFetchingToken] = useState(false);
+  const [pendingStart, setPendingStart] = useState(false);
   const lastEpochRef = useRef(0);
+  const correctionAudioRef = useRef<HTMLAudioElement | null>(null);
+  const sendControlRef = useRef<(action: string, ep?: number) => void>(() => {});
+  const sessionChecksEnabled = fetchingToken || pendingStart || state !== "idle";
+  const internetQuality = useInternetQuality(INFERENCE_API_BASE, sessionChecksEnabled);
+
+  const stopCorrectionAudio = useCallback(() => {
+    correctionAudioRef.current?.pause();
+    correctionAudioRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
+    } else {
+      setEntitlement(null);
+      setInferenceToken(null);
+      setPendingStart(false);
+    }
+  }, [user]);
+
+  const playCorrectionAudio = useCallback((event: ServerEvent) => {
+    const correctionUrl = resolveCorrectionAudioUrl(event.payload.audio_url);
+    if (!correctionUrl) {
+      sendControlRef.current("correction_ended", event.epoch);
+      return;
+    }
+
+    stopCorrectionAudio();
+    const audio = new Audio(correctionUrl);
+    correctionAudioRef.current = audio;
+    audio.onended = () => {
+      if (correctionAudioRef.current === audio) {
+        correctionAudioRef.current = null;
+      }
+      sendControlRef.current("correction_ended", event.epoch);
+    };
+    audio.onerror = () => {
+      console.error("Correction audio playback failed:", correctionUrl);
+      if (correctionAudioRef.current === audio) {
+        correctionAudioRef.current = null;
+      }
+      sendControlRef.current("correction_ended", event.epoch);
+    };
+    audio.play().catch((playbackError) => {
+      console.error("Correction audio playback was blocked:", playbackError);
+      if (correctionAudioRef.current === audio) {
+        correctionAudioRef.current = null;
+      }
+      sendControlRef.current("correction_ended", event.epoch);
+    });
+  }, [stopCorrectionAudio]);
 
   const handleEvent = useCallback((event: ServerEvent) => {
     if (event.epoch < lastEpochRef.current) return;
@@ -17,75 +93,190 @@ export default function App() {
     switch (event.type) {
       case "state":
         setState(event.state);
+        if (event.payload.detail === "session_jump_blocked") {
+          setSessionNotice("للاِنتقال إلى موضع بعيد، أوقف الجلسة وابدأ جلسة جديدة.");
+        }
+        if (event.state === "listening" || event.state === "detecting" || event.state === "idle") {
+          setIssueVerse(null);
+        }
+        if (event.state === "listening" || event.state === "locked") {
+          setSessionNotice(null);
+        }
+        if (event.state !== "correcting") {
+          stopCorrectionAudio();
+        }
         break;
       case "position":
         setState(event.state);
         setVerse(event.payload);
         setConfidence(event.payload.confidence ?? 0);
+        setSessionNotice(null);
+        if (event.state === "locked") {
+          setIssueVerse(null);
+        }
+        break;
+      case "suspected_mistake":
+      case "confirmed_mistake":
+        setState(event.state);
+        setVerse(event.payload);
+        setIssueVerse(event.payload);
+        setConfidence(event.payload.confidence ?? 0);
+        break;
+      case "correction":
+        setState(event.state);
+        setVerse(event.payload);
+        setIssueVerse(event.payload);
+        playCorrectionAudio(event);
         break;
       case "error":
         console.error("Server error:", event.payload.detail);
+        if (event.payload.detail === "session_jump_blocked") {
+          setSessionNotice("للاِنتقال إلى موضع بعيد، أوقف الجلسة وابدأ جلسة جديدة.");
+        } else if (event.payload.detail) {
+          setSessionNotice(event.payload.detail);
+        }
         break;
     }
-  }, []);
+  }, [playCorrectionAudio, stopCorrectionAudio]);
 
-  const { status, epoch, sendControl, sendAudio } = useWebSocket(handleEvent);
-  const { recording, error, start, stop } = useAudioCapture(
+  const { status, epoch, sendControl, sendAudio } = useWebSocket(handleEvent, inferenceToken);
+  sendControlRef.current = sendControl;
+  const { recording, error, start, stop, backgroundNoise } = useAudioCapture(
     sendAudio,
-    status === "connected",
+    status === "connected" && recordingStateEnabled(state),
     epoch,
   );
 
-  const handleToggle = useCallback(() => {
+  useEffect(() => {
+    if (!pendingStart || status !== "connected") {
+      return;
+    }
+    setVerse(null);
+    setState("listening");
+    setSessionNotice(null);
+    sendControl("start");
+    start();
+    setPendingStart(false);
+  }, [pendingStart, sendControl, start, status]);
+
+  useEffect(() => () => stopCorrectionAudio(), [stopCorrectionAudio]);
+
+  const ensureInferenceToken = useCallback(async () => {
+    if (inferenceToken) return inferenceToken;
+    setFetchingToken(true);
+    try {
+      const result = await requestInferenceSession();
+      if (result.allowed && result.token) {
+        setInferenceToken(result.token);
+        if (result.entitlement) setEntitlement(result.entitlement);
+        return result.token;
+      }
+    } catch (err) {
+      console.error("Failed to get inference token:", err);
+    } finally {
+      setFetchingToken(false);
+    }
+    return null;
+  }, [inferenceToken]);
+
+  const handleToggle = useCallback(async () => {
     if (recording) {
+      stopCorrectionAudio();
       stop();
       sendControl("stop");
-    } else {
+      lastEpochRef.current = 0;
       setVerse(null);
-      setState("listening");
-      sendControl("start");
-      start();
+      setIssueVerse(null);
+      setConfidence(0);
+      setState("idle");
+      setSessionNotice(null);
+      setInferenceToken(null);
+      setPendingStart(false);
+      getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
+    } else {
+      const token = await ensureInferenceToken();
+      if (!token && !inferenceToken) return;
+      lastEpochRef.current = 0;
+      setVerse(null);
+      setIssueVerse(null);
+      setConfidence(0);
+      setState("idle");
+      setSessionNotice(null);
+      setPendingStart(true);
     }
-  }, [recording, start, stop, sendControl]);
+  }, [recording, start, stop, sendControl, inferenceToken, ensureInferenceToken, stopCorrectionAudio]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-cream textured flex items-center justify-center">
+        <Loader2 size={32} className="animate-spin text-stone-400" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthScreen />;
+  }
+
+  const hasQuota = entitlement ? entitlement.total_remaining > 0 : false;
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center">
-      <header className="w-full max-w-4xl flex items-center justify-between px-6 py-4 border-b border-slate-800">
-        <h1 className="text-xl font-bold text-slate-200">Quran Hifz Aid</h1>
-        <div className="flex items-center gap-2 text-sm">
-          <span
-            className={`w-2 h-2 rounded-full ${
-              status === "connected"
-                ? "bg-emerald-500"
-                : status === "connecting"
-                  ? "bg-amber-500 animate-pulse"
-                  : "bg-red-500"
-            }`}
-          />
-          <span className="text-slate-500">{status}</span>
+    <div className="relative min-h-screen bg-cream textured flex flex-col">
+      <StatusToasts
+        connectionStatus={status}
+        backgroundNoise={backgroundNoise}
+        internetQuality={internetQuality.status}
+        internetLatencyMs={internetQuality.latencyMs}
+      />
+
+      <header className="sticky top-0 z-40 w-full bg-cream/80 backdrop-blur-md border-b border-stone-200/60 px-4 py-3">
+        <div className="max-w-4xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold">
+              قرآن
+            </div>
+            <h1 className="text-lg font-bold text-stone-800 tracking-tight">Quran Hifz Aid</h1>
+          </div>
+          <UserMenu entitlement={entitlement} />
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-4xl flex flex-col items-center justify-center">
+      {!hasQuota && <SubscriptionBar entitlement={entitlement} />}
+
+      <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center px-4 pb-8">
         <VerseDisplay
-          verse={verse}
+          verse={issueVerse ?? verse}
           state={state}
           confidence={confidence}
         />
 
         {error && (
-          <div className="flex items-center gap-2 text-red-400 text-sm mt-4">
+          <div className="flex items-center gap-2 text-red-600 text-sm mt-4 bg-red-50 px-3 py-2 rounded-xl border border-red-100">
             <AlertCircle size={16} />
             {error}
           </div>
         )}
 
+        {sessionNotice && (
+          <div className="mt-4 max-w-2xl rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm text-amber-800">
+            {sessionNotice}
+          </div>
+        )}
+
+        {fetchingToken && (
+          <div className="flex items-center gap-2 text-stone-500 text-sm mt-4">
+            <Loader2 size={16} className="animate-spin" />
+            Preparing session...
+          </div>
+        )}
+
         <button
           onClick={handleToggle}
-          className={`mt-8 flex items-center gap-3 px-8 py-4 rounded-full text-lg font-semibold transition-colors ${
+          disabled={!hasQuota || fetchingToken}
+          className={`mt-8 flex items-center gap-3 px-8 py-4 rounded-full text-lg font-semibold shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${
             recording
-              ? "bg-red-600 hover:bg-red-700 text-white"
-              : "bg-emerald-600 hover:bg-emerald-700 text-white"
+              ? "bg-red-500 hover:bg-red-600 text-white shadow-red-200"
+              : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200"
           }`}
         >
           {recording ? <MicOff size={24} /> : <Mic size={24} />}

@@ -13,7 +13,6 @@ ROOT = Path(__file__).resolve().parent.parent
 FT_DIR = ROOT / "models" / "whisper-quran-ft"
 OUT_DIR = ROOT / "models" / "quran-ft"
 
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", default=str(FT_DIR))

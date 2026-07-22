@@ -10,7 +10,17 @@
 
 body {
   margin: 0;
-  background: #0f172a;
-  color: #e2e8f0;
-  font-family: "Noto Naskh Arabic", "Amiri", serif;
+  background: #f9f5eb;
+  color: #1c1917;
+  font-family: "Inter", "Noto Naskh Arabic", "Amiri", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* A very subtle paper-like texture */
+.textured {
+  background-color: #f9f5eb;
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(120, 113, 108, 0.04) 0%, transparent 24%),
+    radial-gradient(circle at 82% 78%, rgba(120, 113, 108, 0.04) 0%, transparent 24%);
 }

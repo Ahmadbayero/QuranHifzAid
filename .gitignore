@@ -8,8 +8,10 @@ __pycache__/
 # Large data dirs (not needed in repo)
 000_images/
 000_versebyverse/
+000_versebyverse_shuraym/
 recitations/
 Youtube/
+corrections/
 
 # Models (too large for git)
 models/
@@ -24,7 +26,12 @@ data/train_manifest.json
 # Frontend deps
 web/node_modules/
 web/dist/
+*.tsbuildinfo
 
 # Env
 .env
+.env.*
 .env.production
+
+# Local Netlify folder
+.netlify

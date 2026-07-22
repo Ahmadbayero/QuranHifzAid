@@ -6,16 +6,18 @@ __pycache__/
 
 000_images/
 000_versebyverse/
+corrections/
 recitations/
 Youtube/
 surahPages/
 PagebyPage/
-corrections/
 
 models/Systran--faster-whisper-medium/
 models/Systran--faster-whisper-small/
 
 web/
+worker/
+.github/
 
 data/*.parquet
 data/train_manifest.json

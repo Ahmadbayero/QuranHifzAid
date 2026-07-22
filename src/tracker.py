@@ -37,14 +37,15 @@ class Event:
 class Tracker:
     """Consumes recognized words; emits events (lock-on, mistakes, etc.)."""
 
-    MIN_LOCK_WORDS = 5
+    MIN_LOCK_WORDS = 4
     MAX_BUFFER = 14
     SKIP_LOOKAHEAD = 5
     REPEAT_LOOKBEHIND = 4
     MISTAKE_CONFIRM = 2
     LOST_AFTER = 6
-    LOCK_SCORE = 0.84
-    LOCK_MARGIN = 0.06
+    LOCK_SCORE = 0.72
+    LOCK_MARGIN = 0.02
+    LOCK_MATCH_ADVANTAGE = 2
 
     def __init__(self, index: QuranIndex):
         self.index = index
@@ -55,13 +56,17 @@ class Tracker:
         self._pending_bad: list[str] = []
         self._unmatched_streak = 0
         self._last_correction_pos = -1
+        self._skip_rewind_pos = -1
 
     # ---------------------------------------------------------------- public
     def feed_words(self, words: list[str]) -> list[Event]:
         events: list[Event] = []
         for w in words:
             if self.locked:
-                events.extend(self._track(w))
+                word_events = self._track(w)
+                events.extend(word_events)
+                if any(e.type in (EventType.SKIP, EventType.MISTAKE) for e in word_events):
+                    break
             else:
                 ev = self._detect(w)
                 if ev:
@@ -87,10 +92,14 @@ class Tracker:
         self._pending_bad.clear()
         self._unmatched_streak = 0
         self._last_correction_pos = -1
+        self._skip_rewind_pos = -1
 
     def correction_completed(self) -> None:
         self._pending_bad.clear()
         self._unmatched_streak = 0
+        if self._skip_rewind_pos >= 0:
+            self.pos = self._skip_rewind_pos
+            self._skip_rewind_pos = -1
 
     # --------------------------------------------------------------- detect
     def _detect(self, word: str) -> Event | None:
@@ -105,9 +114,15 @@ class Tracker:
             if not ranked:
                 continue
             best = ranked[0]
-            runner_up = ranked[1].score if len(ranked) > 1 else 0.0
-            margin = best.score - runner_up
-            if best.score < self.LOCK_SCORE or margin < self.LOCK_MARGIN:
+            runner_up = ranked[1] if len(ranked) > 1 else None
+            runner_up_score = runner_up.score if runner_up else 0.0
+            runner_up_matches = runner_up.matched_words if runner_up else 0
+            margin = best.score - runner_up_score
+            strong_match_count = best.matched_words >= max(self.MIN_LOCK_WORDS, len(buf) - 2)
+            clear_match_advantage = best.matched_words >= runner_up_matches + self.LOCK_MATCH_ADVANTAGE
+            if best.score < self.LOCK_SCORE and not strong_match_count:
+                continue
+            if margin < self.LOCK_MARGIN and not clear_match_advantage:
                 continue
             self.locked = True
             self.pos = best.flat_idx + len(buf)
@@ -159,6 +174,7 @@ class Tracker:
                 word, self.index.word_at(self.pos + ahead)
             ):
                 skipped = self.index.expected_words(self.pos, ahead)
+                self._skip_rewind_pos = self.pos
                 self.pos += ahead + 1
                 self._pending_bad.clear()
                 self._unmatched_streak = 0
