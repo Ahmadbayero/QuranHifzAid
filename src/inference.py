@@ -29,11 +29,11 @@ class AudioJob:
 @dataclass
 class StreamingConfig:
     sample_rate: int = 16000
-    window_seconds: float = 6.0
-    stride_seconds: float = 2.0
+    window_seconds: float = 5.0
+    stride_seconds: float = 1.0
     speech_rms: float = 0.025
-    min_speech_seconds: float = 3.0
-    final_silence_seconds: float = 1.2
+    min_speech_seconds: float = 1.0
+    final_silence_seconds: float = 1.0
     hesitation_seconds: float = 3.5
     max_buffer_seconds: float = 8.0
 

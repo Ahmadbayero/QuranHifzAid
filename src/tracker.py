@@ -37,7 +37,7 @@ class Event:
 class Tracker:
     """Consumes recognized words; emits events (lock-on, mistakes, etc.)."""
 
-    MIN_LOCK_WORDS = 4
+    MIN_LOCK_WORDS = 1
     MAX_BUFFER = 14
     SKIP_LOOKAHEAD = 5
     REPEAT_LOOKBEHIND = 4
