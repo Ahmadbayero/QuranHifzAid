@@ -12708,6 +12708,4402 @@
           "word_end_index": 2
         }
       ]
+    },
+    "57:1": {
+      "surah": 57,
+      "ayah": 1,
+      "words": [
+        {
+          "word": "سبح",
+          "start": 0.0,
+          "end": 0.64,
+          "probability": 0.9999474457332066
+        },
+        {
+          "word": "لله",
+          "start": 0.64,
+          "end": 1.38,
+          "probability": 0.999998756817409
+        },
+        {
+          "word": "ما",
+          "start": 1.38,
+          "end": 1.68,
+          "probability": 0.9999858140945435
+        },
+        {
+          "word": "في",
+          "start": 1.68,
+          "end": 1.9,
+          "probability": 0.9999983708063761
+        },
+        {
+          "word": "السماوات",
+          "start": 1.9,
+          "end": 3.0,
+          "probability": 0.9999922633171081
+        },
+        {
+          "word": "والارض",
+          "start": 3.0,
+          "end": 3.8,
+          "probability": 0.999990975856781
+        },
+        {
+          "word": "وهو",
+          "start": 3.8,
+          "end": 4.34,
+          "probability": 0.9999953508377075
+        },
+        {
+          "word": "العزيز",
+          "start": 4.34,
+          "end": 5.12,
+          "probability": 0.9999749925401475
+        },
+        {
+          "word": "الحكيم",
+          "start": 5.12,
+          "end": 6.26,
+          "probability": 0.9999885112047195
+        }
+      ],
+      "avg_probability": 0.9999858312453331,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057001_000.wav",
+          "start": 0.0,
+          "end": 6.557,
+          "word_start_index": 0,
+          "word_end_index": 8
+        }
+      ]
+    },
+    "57:2": {
+      "surah": 57,
+      "ayah": 2,
+      "words": [
+        {
+          "word": "له",
+          "start": 0.0,
+          "end": 0.46,
+          "probability": 0.9999653398990631
+        },
+        {
+          "word": "ملك",
+          "start": 0.46,
+          "end": 0.98,
+          "probability": 0.9994193911552429
+        },
+        {
+          "word": "السماوات",
+          "start": 0.98,
+          "end": 2.04,
+          "probability": 0.9999896168708802
+        },
+        {
+          "word": "والارض",
+          "start": 2.04,
+          "end": 2.76,
+          "probability": 0.9999497056007385
+        },
+        {
+          "word": "يحيي",
+          "start": 2.76,
+          "end": 3.36,
+          "probability": 0.9981545550482613
+        },
+        {
+          "word": "ويميت",
+          "start": 3.36,
+          "end": 4.48,
+          "probability": 0.9426795542240143
+        },
+        {
+          "word": "وهو",
+          "start": 4.48,
+          "end": 4.92,
+          "probability": 0.9996473491191864
+        },
+        {
+          "word": "علي",
+          "start": 4.92,
+          "end": 5.38,
+          "probability": 0.9999865293502808
+        },
+        {
+          "word": "كل",
+          "start": 5.38,
+          "end": 5.9,
+          "probability": 0.9999963998794555
+        },
+        {
+          "word": "شيء",
+          "start": 5.9,
+          "end": 6.64,
+          "probability": 0.9999925295511881
+        },
+        {
+          "word": "قدير",
+          "start": 6.64,
+          "end": 7.92,
+          "probability": 0.9999242722988129
+        }
+      ],
+      "avg_probability": 0.9945186584542839,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057002_000.wav",
+          "start": 0.0,
+          "end": 8.176,
+          "word_start_index": 0,
+          "word_end_index": 10
+        }
+      ]
+    },
+    "57:3": {
+      "surah": 57,
+      "ayah": 3,
+      "words": [
+        {
+          "word": "هو",
+          "start": 0.0,
+          "end": 0.34,
+          "probability": 0.9998266398906708
+        },
+        {
+          "word": "الاول",
+          "start": 0.34,
+          "end": 1.06,
+          "probability": 0.9994500213199191
+        },
+        {
+          "word": "والاخر",
+          "start": 1.06,
+          "end": 1.98,
+          "probability": 0.9990036010742187
+        },
+        {
+          "word": "والظاهر",
+          "start": 1.98,
+          "end": 2.9,
+          "probability": 0.9512541234493256
+        },
+        {
+          "word": "والباطن",
+          "start": 2.9,
+          "end": 3.8,
+          "probability": 0.9454373985528945
+        },
+        {
+          "word": "وهو",
+          "start": 3.8,
+          "end": 4.34,
+          "probability": 0.9999964038530985
+        },
+        {
+          "word": "بكل",
+          "start": 4.34,
+          "end": 4.9,
+          "probability": 0.9999425496373858
+        },
+        {
+          "word": "شيء",
+          "start": 4.9,
+          "end": 5.48,
+          "probability": 0.9999834696451823
+        },
+        {
+          "word": "عليم",
+          "start": 5.48,
+          "end": 6.42,
+          "probability": 0.9858435690402985
+        }
+      ],
+      "avg_probability": 0.9867486418292215,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057003_000.wav",
+          "start": 0.0,
+          "end": 6.687,
+          "word_start_index": 0,
+          "word_end_index": 8
+        }
+      ]
+    },
+    "57:4": {
+      "surah": 57,
+      "ayah": 4,
+      "words": [
+        {
+          "word": "هو",
+          "start": 0.0,
+          "end": 0.34,
+          "probability": 0.999934658408165
+        },
+        {
+          "word": "الذي",
+          "start": 0.34,
+          "end": 0.94,
+          "probability": 0.999968945980072
+        },
+        {
+          "word": "خلق",
+          "start": 0.94,
+          "end": 1.46,
+          "probability": 0.9999713699022929
+        },
+        {
+          "word": "السماوات",
+          "start": 1.46,
+          "end": 2.52,
+          "probability": 0.999986445903778
+        },
+        {
+          "word": "والارض",
+          "start": 2.52,
+          "end": 3.28,
+          "probability": 0.9999629259109497
+        },
+        {
+          "word": "في",
+          "start": 3.28,
+          "end": 3.56,
+          "probability": 0.9999946753184
+        },
+        {
+          "word": "سته",
+          "start": 3.56,
+          "end": 4.24,
+          "probability": 0.9994911466326032
+        },
+        {
+          "word": "ايام",
+          "start": 4.24,
+          "end": 5.28,
+          "probability": 0.9998291305133274
+        },
+        {
+          "word": "ثم",
+          "start": 5.28,
+          "end": 6.0,
+          "probability": 0.9999911308288574
+        },
+        {
+          "word": "استوي",
+          "start": 6.0,
+          "end": 6.62,
+          "probability": 0.9997779641832624
+        },
+        {
+          "word": "علي",
+          "start": 6.62,
+          "end": 6.94,
+          "probability": 0.999983286857605
+        },
+        {
+          "word": "العرش",
+          "start": 6.94,
+          "end": 7.74,
+          "probability": 0.9999649226665497
+        },
+        {
+          "word": "يعلم",
+          "start": 7.74,
+          "end": 8.44,
+          "probability": 0.999953493475914
+        },
+        {
+          "word": "ما",
+          "start": 8.44,
+          "end": 8.72,
+          "probability": 0.9999788204828898
+        },
+        {
+          "word": "يلج",
+          "start": 8.72,
+          "end": 9.22,
+          "probability": 0.9924658139546713
+        },
+        {
+          "word": "في",
+          "start": 9.22,
+          "end": 9.42,
+          "probability": 0.9999919732411703
+        },
+        {
+          "word": "الارض",
+          "start": 9.42,
+          "end": 9.98,
+          "probability": 0.9999497532844543
+        },
+        {
+          "word": "وما",
+          "start": 9.98,
+          "end": 10.4,
+          "probability": 0.9999996662139893
+        },
+        {
+          "word": "يخرج",
+          "start": 10.4,
+          "end": 11.02,
+          "probability": 0.9999548122286797
+        },
+        {
+          "word": "منها",
+          "start": 11.02,
+          "end": 11.62,
+          "probability": 0.9989638413701739
+        },
+        {
+          "word": "وما",
+          "start": 11.62,
+          "end": 12.1,
+          "probability": 0.9999922513961792
+        },
+        {
+          "word": "ينزل",
+          "start": 12.1,
+          "end": 12.98,
+          "probability": 0.9998746812343597
+        },
+        {
+          "word": "من",
+          "start": 12.98,
+          "end": 13.28,
+          "probability": 0.999998927116394
+        },
+        {
+          "word": "السماء",
+          "start": 13.28,
+          "end": 14.54,
+          "probability": 0.9628456320081439
+        },
+        {
+          "word": "وما",
+          "start": 14.54,
+          "end": 15.02,
+          "probability": 0.9999996185302734
+        },
+        {
+          "word": "يعرج",
+          "start": 15.02,
+          "end": 15.62,
+          "probability": 0.9999347776174545
+        },
+        {
+          "word": "فيها",
+          "start": 15.62,
+          "end": 16.26,
+          "probability": 0.9999982714653015
+        },
+        {
+          "word": "وهو",
+          "start": 16.26,
+          "end": 16.74,
+          "probability": 0.9999764959017435
+        },
+        {
+          "word": "معكم",
+          "start": 16.74,
+          "end": 19.0,
+          "probability": 0.9999906718730927
+        },
+        {
+          "word": "اين",
+          "start": 19.0,
+          "end": 19.42,
+          "probability": 0.9999749660491943
+        },
+        {
+          "word": "ما",
+          "start": 19.42,
+          "end": 19.72,
+          "probability": 0.9966526627540588
+        },
+        {
+          "word": "كنتم",
+          "start": 19.72,
+          "end": 20.68,
+          "probability": 0.999777041375637
+        },
+        {
+          "word": "والله",
+          "start": 20.68,
+          "end": 21.76,
+          "probability": 0.9999457523226738
+        },
+        {
+          "word": "بما",
+          "start": 21.76,
+          "end": 22.18,
+          "probability": 0.9999629735946656
+        },
+        {
+          "word": "تعملون",
+          "start": 22.18,
+          "end": 23.14,
+          "probability": 0.999988055229187
+        },
+        {
+          "word": "بصير",
+          "start": 23.14,
+          "end": 23.44,
+          "probability": 0.5943071469664574
+        }
+      ],
+      "avg_probability": 0.9873148528553506,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057004_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 7
+        },
+        {
+          "clip_index": 1,
+          "file": "057004_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 7,
+          "word_end_index": 17
+        },
+        {
+          "clip_index": 2,
+          "file": "057004_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 17,
+          "word_end_index": 24
+        },
+        {
+          "clip_index": 3,
+          "file": "057004_003.wav",
+          "start": 15.0,
+          "end": 24.451,
+          "word_start_index": 24,
+          "word_end_index": 35
+        }
+      ]
+    },
+    "57:5": {
+      "surah": 57,
+      "ayah": 5,
+      "words": [
+        {
+          "word": "له",
+          "start": 0.0,
+          "end": 0.48,
+          "probability": 0.9995486438274384
+        },
+        {
+          "word": "ملك",
+          "start": 0.48,
+          "end": 0.96,
+          "probability": 0.8900686452786127
+        },
+        {
+          "word": "السماوات",
+          "start": 0.96,
+          "end": 2.04,
+          "probability": 0.9999904155731201
+        },
+        {
+          "word": "والارض",
+          "start": 2.04,
+          "end": 2.92,
+          "probability": 0.9998983502388
+        },
+        {
+          "word": "والي",
+          "start": 2.92,
+          "end": 3.38,
+          "probability": 0.9998191935675484
+        },
+        {
+          "word": "الله",
+          "start": 3.38,
+          "end": 4.0,
+          "probability": 0.9999967098236084
+        },
+        {
+          "word": "ترجع",
+          "start": 4.0,
+          "end": 4.64,
+          "probability": 0.9999527186155319
+        },
+        {
+          "word": "الامور",
+          "start": 4.64,
+          "end": 5.68,
+          "probability": 0.9961969032883644
+        }
+      ],
+      "avg_probability": 0.985683947526628,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057005_000.wav",
+          "start": 0.0,
+          "end": 5.825,
+          "word_start_index": 0,
+          "word_end_index": 7
+        }
+      ]
+    },
+    "57:6": {
+      "surah": 57,
+      "ayah": 6,
+      "words": [
+        {
+          "word": "يولج",
+          "start": 0.0,
+          "end": 0.64,
+          "probability": 0.994454969962438
+        },
+        {
+          "word": "الليل",
+          "start": 0.64,
+          "end": 1.24,
+          "probability": 0.999864399433136
+        },
+        {
+          "word": "في",
+          "start": 1.24,
+          "end": 1.5,
+          "probability": 0.9999922513961792
+        },
+        {
+          "word": "النهار",
+          "start": 1.5,
+          "end": 2.32,
+          "probability": 0.9994242446763175
+        },
+        {
+          "word": "ويولج",
+          "start": 2.32,
+          "end": 3.12,
+          "probability": 0.960597038269043
+        },
+        {
+          "word": "النهار",
+          "start": 3.12,
+          "end": 4.1,
+          "probability": 0.99988968031747
+        },
+        {
+          "word": "في",
+          "start": 4.1,
+          "end": 4.34,
+          "probability": 0.9999971787134806
+        },
+        {
+          "word": "الليل",
+          "start": 4.34,
+          "end": 5.24,
+          "probability": 0.9990718449865069
+        },
+        {
+          "word": "وهو",
+          "start": 5.24,
+          "end": 5.74,
+          "probability": 0.9999928871790568
+        },
+        {
+          "word": "عليم",
+          "start": 5.74,
+          "end": 6.6,
+          "probability": 0.9999286234378815
+        },
+        {
+          "word": "بذات",
+          "start": 6.6,
+          "end": 7.38,
+          "probability": 0.997301310300827
+        },
+        {
+          "word": "الصدور",
+          "start": 7.38,
+          "end": 8.48,
+          "probability": 0.9996251208441598
+        }
+      ],
+      "avg_probability": 0.995844962459708,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057006_000.wav",
+          "start": 0.0,
+          "end": 8.699,
+          "word_start_index": 0,
+          "word_end_index": 11
+        }
+      ]
+    },
+    "57:7": {
+      "surah": 57,
+      "ayah": 7,
+      "words": [
+        {
+          "word": "امنوا",
+          "start": 0.0,
+          "end": 0.78,
+          "probability": 0.9969422221183777
+        },
+        {
+          "word": "بالله",
+          "start": 0.78,
+          "end": 1.58,
+          "probability": 0.999989852309227
+        },
+        {
+          "word": "ورسوله",
+          "start": 1.58,
+          "end": 2.64,
+          "probability": 0.9999923348426819
+        },
+        {
+          "word": "وانفقوا",
+          "start": 2.64,
+          "end": 3.92,
+          "probability": 0.9999778053977273
+        },
+        {
+          "word": "مما",
+          "start": 3.92,
+          "end": 4.74,
+          "probability": 0.9999945958455404
+        },
+        {
+          "word": "جعلكم",
+          "start": 4.74,
+          "end": 5.9,
+          "probability": 0.9999786019325256
+        },
+        {
+          "word": "مستخلفين",
+          "start": 5.9,
+          "end": 7.06,
+          "probability": 0.9998849928379059
+        },
+        {
+          "word": "فيه",
+          "start": 7.06,
+          "end": 7.84,
+          "probability": 0.9999953985214234
+        },
+        {
+          "word": "فالذين",
+          "start": 7.84,
+          "end": 8.86,
+          "probability": 0.9999530447853936
+        },
+        {
+          "word": "امنوا",
+          "start": 8.86,
+          "end": 9.6,
+          "probability": 0.9999950726826986
+        },
+        {
+          "word": "منكم",
+          "start": 9.6,
+          "end": 10.52,
+          "probability": 0.9999987483024597
+        },
+        {
+          "word": "وانفقوا",
+          "start": 10.52,
+          "end": 11.76,
+          "probability": 0.9999702843752775
+        },
+        {
+          "word": "لهم",
+          "start": 11.76,
+          "end": 12.22,
+          "probability": 0.999998927116394
+        },
+        {
+          "word": "اجر",
+          "start": 12.22,
+          "end": 12.94,
+          "probability": 0.9999746680259705
+        },
+        {
+          "word": "كبير",
+          "start": 12.94,
+          "end": 13.96,
+          "probability": 0.9997625350952148
+        }
+      ],
+      "avg_probability": 0.9997606056125878,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057007_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 5
+        },
+        {
+          "clip_index": 1,
+          "file": "057007_001.wav",
+          "start": 5.0,
+          "end": 14.237,
+          "word_start_index": 5,
+          "word_end_index": 14
+        }
+      ]
+    },
+    "57:8": {
+      "surah": 57,
+      "ayah": 8,
+      "words": [
+        {
+          "word": "وما",
+          "start": 0.0,
+          "end": 0.48,
+          "probability": 0.9999799013137818
+        },
+        {
+          "word": "لكم",
+          "start": 0.48,
+          "end": 0.96,
+          "probability": 0.9999933242797852
+        },
+        {
+          "word": "لا",
+          "start": 0.96,
+          "end": 1.24,
+          "probability": 0.9999985297520956
+        },
+        {
+          "word": "تومنون",
+          "start": 1.24,
+          "end": 2.18,
+          "probability": 0.9999941349029541
+        },
+        {
+          "word": "بالله",
+          "start": 2.18,
+          "end": 2.9,
+          "probability": 0.9999924153089523
+        },
+        {
+          "word": "والرسول",
+          "start": 2.9,
+          "end": 3.86,
+          "probability": 0.9999819755554199
+        },
+        {
+          "word": "يدعوكم",
+          "start": 3.86,
+          "end": 4.78,
+          "probability": 0.9998652555725791
+        },
+        {
+          "word": "لتومنوا",
+          "start": 4.78,
+          "end": 5.66,
+          "probability": 0.9999923489310525
+        },
+        {
+          "word": "بربكم",
+          "start": 5.66,
+          "end": 6.58,
+          "probability": 0.9999926090240479
+        },
+        {
+          "word": "وقد",
+          "start": 6.58,
+          "end": 7.06,
+          "probability": 0.9999832113583883
+        },
+        {
+          "word": "اخذ",
+          "start": 7.06,
+          "end": 7.54,
+          "probability": 0.9973019957542419
+        },
+        {
+          "word": "ميثاقكم",
+          "start": 7.54,
+          "end": 11.16,
+          "probability": 0.9996929417053858
+        },
+        {
+          "word": "ان",
+          "start": 11.16,
+          "end": 11.68,
+          "probability": 0.9998901039361954
+        },
+        {
+          "word": "كنتم",
+          "start": 11.68,
+          "end": 13.0,
+          "probability": 0.9999987483024597
+        },
+        {
+          "word": "مومنين",
+          "start": 13.0,
+          "end": 14.18,
+          "probability": 0.9999893426895141
+        }
+      ],
+      "avg_probability": 0.9997764558924568,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057008_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 7
+        },
+        {
+          "clip_index": 1,
+          "file": "057008_001.wav",
+          "start": 5.0,
+          "end": 14.263,
+          "word_start_index": 7,
+          "word_end_index": 14
+        }
+      ]
+    },
+    "57:9": {
+      "surah": 57,
+      "ayah": 9,
+      "words": [
+        {
+          "word": "هو",
+          "start": 0.0,
+          "end": 0.3,
+          "probability": 0.999645009636879
+        },
+        {
+          "word": "الذي",
+          "start": 0.3,
+          "end": 0.94,
+          "probability": 0.9999368886152903
+        },
+        {
+          "word": "ينزل",
+          "start": 0.94,
+          "end": 1.66,
+          "probability": 0.9999797874026828
+        },
+        {
+          "word": "علي",
+          "start": 1.66,
+          "end": 2.12,
+          "probability": 0.9999679565429688
+        },
+        {
+          "word": "عبده",
+          "start": 2.12,
+          "end": 2.88,
+          "probability": 0.9999159276485443
+        },
+        {
+          "word": "ايات",
+          "start": 2.88,
+          "end": 3.96,
+          "probability": 0.9999616861343383
+        },
+        {
+          "word": "بينات",
+          "start": 3.96,
+          "end": 5.06,
+          "probability": 0.9999707208739387
+        },
+        {
+          "word": "ليخرجكم",
+          "start": 5.06,
+          "end": 6.38,
+          "probability": 0.9999683627060482
+        },
+        {
+          "word": "من",
+          "start": 6.38,
+          "end": 6.64,
+          "probability": 0.9998758435249329
+        },
+        {
+          "word": "الظلمات",
+          "start": 6.64,
+          "end": 7.58,
+          "probability": 0.9997833490371704
+        },
+        {
+          "word": "الي",
+          "start": 7.58,
+          "end": 7.92,
+          "probability": 0.9999287366867066
+        },
+        {
+          "word": "النور",
+          "start": 7.92,
+          "end": 9.14,
+          "probability": 0.9997868180274964
+        },
+        {
+          "word": "وان",
+          "start": 9.14,
+          "end": 9.98,
+          "probability": 0.999981335231236
+        },
+        {
+          "word": "الله",
+          "start": 9.98,
+          "end": 10.58,
+          "probability": 0.9999751567840576
+        },
+        {
+          "word": "بكم",
+          "start": 10.58,
+          "end": 11.1,
+          "probability": 0.9994516770044962
+        },
+        {
+          "word": "لرءوف",
+          "start": 11.1,
+          "end": 11.94,
+          "probability": 0.9994132369756699
+        },
+        {
+          "word": "رحيم",
+          "start": 11.94,
+          "end": 13.06,
+          "probability": 0.9999183019002279
+        }
+      ],
+      "avg_probability": 0.9998506349842756,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057009_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 6
+        },
+        {
+          "clip_index": 1,
+          "file": "057009_001.wav",
+          "start": 5.0,
+          "end": 13.453,
+          "word_start_index": 6,
+          "word_end_index": 16
+        }
+      ]
+    },
+    "57:10": {
+      "surah": 57,
+      "ayah": 10,
+      "words": [
+        {
+          "word": "وما",
+          "start": 0.0,
+          "end": 0.58,
+          "probability": 0.9999752759933471
+        },
+        {
+          "word": "لكم",
+          "start": 0.58,
+          "end": 1.08,
+          "probability": 0.9999890128771464
+        },
+        {
+          "word": "الا",
+          "start": 1.08,
+          "end": 1.66,
+          "probability": 0.999858687321345
+        },
+        {
+          "word": "تنفقوا",
+          "start": 1.66,
+          "end": 2.7,
+          "probability": 0.9999481505817838
+        },
+        {
+          "word": "في",
+          "start": 2.7,
+          "end": 3.0,
+          "probability": 0.9999984900156657
+        },
+        {
+          "word": "سبيل",
+          "start": 3.0,
+          "end": 3.62,
+          "probability": 0.999989926815033
+        },
+        {
+          "word": "الله",
+          "start": 3.62,
+          "end": 4.24,
+          "probability": 0.9999963760375976
+        },
+        {
+          "word": "ولله",
+          "start": 4.24,
+          "end": 5.16,
+          "probability": 0.9999584092034234
+        },
+        {
+          "word": "ميراث",
+          "start": 5.16,
+          "end": 5.88,
+          "probability": 0.997943673815046
+        },
+        {
+          "word": "السماوات",
+          "start": 5.88,
+          "end": 7.0,
+          "probability": 0.9999825358390808
+        },
+        {
+          "word": "والارض",
+          "start": 7.0,
+          "end": 7.74,
+          "probability": 0.9999947190284729
+        },
+        {
+          "word": "لا",
+          "start": 7.74,
+          "end": 8.3,
+          "probability": 0.9999976952870687
+        },
+        {
+          "word": "يستوي",
+          "start": 8.3,
+          "end": 9.02,
+          "probability": 0.9977796143955655
+        },
+        {
+          "word": "منكم",
+          "start": 9.02,
+          "end": 10.06,
+          "probability": 0.9999898821115494
+        },
+        {
+          "word": "من",
+          "start": 10.06,
+          "end": 10.36,
+          "probability": 0.9999265521764755
+        },
+        {
+          "word": "انفق",
+          "start": 10.36,
+          "end": 11.18,
+          "probability": 0.9999551922082901
+        },
+        {
+          "word": "من",
+          "start": 11.18,
+          "end": 11.62,
+          "probability": 0.9999931454658508
+        },
+        {
+          "word": "قبل",
+          "start": 11.62,
+          "end": 12.18,
+          "probability": 0.9999666213989258
+        },
+        {
+          "word": "الفتح",
+          "start": 12.18,
+          "end": 12.72,
+          "probability": 0.8232607873311887
+        },
+        {
+          "word": "وقاتل",
+          "start": 12.72,
+          "end": 13.58,
+          "probability": 0.9700175672769547
+        },
+        {
+          "word": "اوليك",
+          "start": 13.58,
+          "end": 15.32,
+          "probability": 0.9983488693833351
+        },
+        {
+          "word": "اعظم",
+          "start": 15.32,
+          "end": 15.96,
+          "probability": 0.999686487019062
+        },
+        {
+          "word": "درجه",
+          "start": 15.96,
+          "end": 16.92,
+          "probability": 0.9995857179164886
+        },
+        {
+          "word": "من",
+          "start": 16.92,
+          "end": 17.26,
+          "probability": 0.9999679028987885
+        },
+        {
+          "word": "الذين",
+          "start": 17.26,
+          "end": 17.98,
+          "probability": 0.999993988445827
+        },
+        {
+          "word": "انفقوا",
+          "start": 17.98,
+          "end": 19.0,
+          "probability": 0.999971522225274
+        },
+        {
+          "word": "من",
+          "start": 19.0,
+          "end": 19.56,
+          "probability": 0.9999956786632538
+        },
+        {
+          "word": "بعد",
+          "start": 19.56,
+          "end": 20.02,
+          "probability": 0.9980225463708242
+        },
+        {
+          "word": "وقاتلوا",
+          "start": 20.02,
+          "end": 20.24,
+          "probability": 0.8276904076337814
+        },
+        {
+          "word": "وكلا",
+          "start": 20.8,
+          "end": 21.68,
+          "probability": 0.8519266676157713
+        },
+        {
+          "word": "وعد",
+          "start": 21.68,
+          "end": 22.34,
+          "probability": 0.8928724775711695
+        },
+        {
+          "word": "الله",
+          "start": 22.34,
+          "end": 27.74,
+          "probability": 0.9998262127240499
+        },
+        {
+          "word": "الحسني",
+          "start": 27.74,
+          "end": 28.04,
+          "probability": 0.0
+        },
+        {
+          "word": "والله",
+          "start": 28.04,
+          "end": 28.34,
+          "probability": 0.0
+        },
+        {
+          "word": "بما",
+          "start": 28.34,
+          "end": 28.64,
+          "probability": 0.0
+        },
+        {
+          "word": "تعملون",
+          "start": 28.64,
+          "end": 28.94,
+          "probability": 0.0
+        },
+        {
+          "word": "خبير",
+          "start": 28.94,
+          "end": 29.240000000000002,
+          "probability": 0.0
+        }
+      ],
+      "avg_probability": 0.8474705619904713,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057010_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 7
+        },
+        {
+          "clip_index": 1,
+          "file": "057010_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 7,
+          "word_end_index": 13
+        },
+        {
+          "clip_index": 2,
+          "file": "057010_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 13,
+          "word_end_index": 20
+        },
+        {
+          "clip_index": 3,
+          "file": "057010_003.wav",
+          "start": 15.0,
+          "end": 20.0,
+          "word_start_index": 20,
+          "word_end_index": 27
+        },
+        {
+          "clip_index": 4,
+          "file": "057010_004.wav",
+          "start": 20.0,
+          "end": 27.768,
+          "word_start_index": 27,
+          "word_end_index": 32
+        }
+      ]
+    },
+    "57:11": {
+      "surah": 57,
+      "ayah": 11,
+      "words": [
+        {
+          "word": "من",
+          "start": 0.0,
+          "end": 0.52,
+          "probability": 0.9999790191650391
+        },
+        {
+          "word": "ذا",
+          "start": 0.52,
+          "end": 0.76,
+          "probability": 0.99852055311203
+        },
+        {
+          "word": "الذي",
+          "start": 0.76,
+          "end": 1.36,
+          "probability": 0.9999910593032837
+        },
+        {
+          "word": "يقرض",
+          "start": 1.36,
+          "end": 1.94,
+          "probability": 0.9892649799585342
+        },
+        {
+          "word": "الله",
+          "start": 1.94,
+          "end": 2.52,
+          "probability": 0.9998638153076171
+        },
+        {
+          "word": "قرضا",
+          "start": 2.52,
+          "end": 3.12,
+          "probability": 0.9989043303898403
+        },
+        {
+          "word": "حسنا",
+          "start": 3.12,
+          "end": 3.98,
+          "probability": 0.9999841621943882
+        },
+        {
+          "word": "فيضاعفه",
+          "start": 3.98,
+          "end": 5.24,
+          "probability": 0.9999390244483948
+        },
+        {
+          "word": "له",
+          "start": 5.24,
+          "end": 5.68,
+          "probability": 0.9999975562095642
+        },
+        {
+          "word": "وله",
+          "start": 5.68,
+          "end": 6.32,
+          "probability": 0.9999978939692179
+        },
+        {
+          "word": "اجر",
+          "start": 6.32,
+          "end": 7.16,
+          "probability": 0.9999752214976719
+        },
+        {
+          "word": "كريم",
+          "start": 7.16,
+          "end": 8.92,
+          "probability": 0.9994150485311236
+        }
+      ],
+      "avg_probability": 0.998819388673892,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057011_000.wav",
+          "start": 0.0,
+          "end": 8.986,
+          "word_start_index": 0,
+          "word_end_index": 11
+        }
+      ]
+    },
+    "57:12": {
+      "surah": 57,
+      "ayah": 12,
+      "words": [
+        {
+          "word": "يوم",
+          "start": 0.0,
+          "end": 0.6,
+          "probability": 0.9999864300092062
+        },
+        {
+          "word": "تري",
+          "start": 0.6,
+          "end": 0.98,
+          "probability": 0.9995478630065918
+        },
+        {
+          "word": "المومنين",
+          "start": 0.98,
+          "end": 1.92,
+          "probability": 0.9999874333540598
+        },
+        {
+          "word": "والمومنات",
+          "start": 1.92,
+          "end": 3.12,
+          "probability": 0.999968192407063
+        },
+        {
+          "word": "يسعي",
+          "start": 3.12,
+          "end": 3.72,
+          "probability": 0.9997174058641706
+        },
+        {
+          "word": "نورهم",
+          "start": 3.72,
+          "end": 4.62,
+          "probability": 0.9998936876654625
+        },
+        {
+          "word": "بين",
+          "start": 4.62,
+          "end": 5.08,
+          "probability": 0.999985933303833
+        },
+        {
+          "word": "ايديهم",
+          "start": 5.08,
+          "end": 5.96,
+          "probability": 0.9999060088937933
+        },
+        {
+          "word": "وبايمانهم",
+          "start": 5.96,
+          "end": 7.72,
+          "probability": 0.9992966204881668
+        },
+        {
+          "word": "بشراكم",
+          "start": 7.72,
+          "end": 8.38,
+          "probability": 0.8836545795202255
+        },
+        {
+          "word": "اليوم",
+          "start": 8.38,
+          "end": 9.3,
+          "probability": 0.9490064599297263
+        },
+        {
+          "word": "جنات",
+          "start": 9.3,
+          "end": 10.52,
+          "probability": 0.9989023719515119
+        },
+        {
+          "word": "تجري",
+          "start": 10.52,
+          "end": 11.34,
+          "probability": 0.9999872956957135
+        },
+        {
+          "word": "من",
+          "start": 11.34,
+          "end": 11.94,
+          "probability": 0.9999987483024597
+        },
+        {
+          "word": "تحتها",
+          "start": 11.94,
+          "end": 12.58,
+          "probability": 0.9998528493775262
+        },
+        {
+          "word": "الانهار",
+          "start": 12.58,
+          "end": 13.46,
+          "probability": 0.999954903125763
+        },
+        {
+          "word": "خالدين",
+          "start": 13.46,
+          "end": 14.4,
+          "probability": 0.9998423084616661
+        },
+        {
+          "word": "فيها",
+          "start": 14.4,
+          "end": 15.18,
+          "probability": 0.9999916950861613
+        },
+        {
+          "word": "ذلك",
+          "start": 15.18,
+          "end": 16.06,
+          "probability": 0.999946782986323
+        },
+        {
+          "word": "هو",
+          "start": 16.06,
+          "end": 16.4,
+          "probability": 0.9995147287845612
+        },
+        {
+          "word": "الفوز",
+          "start": 16.4,
+          "end": 17.04,
+          "probability": 0.999410055577755
+        },
+        {
+          "word": "العظيم",
+          "start": 17.04,
+          "end": 18.14,
+          "probability": 0.9987687766551971
+        }
+      ],
+      "avg_probability": 0.99214186956577,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057012_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 6
+        },
+        {
+          "clip_index": 1,
+          "file": "057012_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 6,
+          "word_end_index": 11
+        },
+        {
+          "clip_index": 2,
+          "file": "057012_002.wav",
+          "start": 10.0,
+          "end": 18.495,
+          "word_start_index": 11,
+          "word_end_index": 21
+        }
+      ]
+    },
+    "57:13": {
+      "surah": 57,
+      "ayah": 13,
+      "words": [
+        {
+          "word": "يوم",
+          "start": 0.0,
+          "end": 0.5,
+          "probability": 0.999973734219869
+        },
+        {
+          "word": "يقول",
+          "start": 0.5,
+          "end": 1.06,
+          "probability": 0.9999821583429972
+        },
+        {
+          "word": "المنافقون",
+          "start": 1.06,
+          "end": 2.38,
+          "probability": 0.9999800125757853
+        },
+        {
+          "word": "والمنافقات",
+          "start": 2.38,
+          "end": 3.8,
+          "probability": 0.999955551964896
+        },
+        {
+          "word": "للذين",
+          "start": 3.8,
+          "end": 4.7,
+          "probability": 0.999995681974623
+        },
+        {
+          "word": "امنوا",
+          "start": 4.7,
+          "end": 5.34,
+          "probability": 0.9999768932660421
+        },
+        {
+          "word": "انظرونا",
+          "start": 5.34,
+          "end": 6.38,
+          "probability": 0.9937838779555427
+        },
+        {
+          "word": "نقتبس",
+          "start": 6.38,
+          "end": 7.22,
+          "probability": 0.9325076580047608
+        },
+        {
+          "word": "من",
+          "start": 7.22,
+          "end": 7.68,
+          "probability": 0.9999940693378448
+        },
+        {
+          "word": "نوركم",
+          "start": 7.68,
+          "end": 8.84,
+          "probability": 0.9998821690678596
+        },
+        {
+          "word": "قيل",
+          "start": 8.84,
+          "end": 9.38,
+          "probability": 0.999667227268219
+        },
+        {
+          "word": "ارجعوا",
+          "start": 9.38,
+          "end": 10.02,
+          "probability": 0.992311604321003
+        },
+        {
+          "word": "وراءكم",
+          "start": 10.02,
+          "end": 12.1,
+          "probability": 0.9999658584594726
+        },
+        {
+          "word": "فالتمسوا",
+          "start": 12.1,
+          "end": 13.06,
+          "probability": 0.973660176450556
+        },
+        {
+          "word": "نورا",
+          "start": 13.06,
+          "end": 13.92,
+          "probability": 0.99929838180542
+        },
+        {
+          "word": "فضرب",
+          "start": 13.92,
+          "end": 14.72,
+          "probability": 0.9812468737363815
+        },
+        {
+          "word": "بينهم",
+          "start": 14.72,
+          "end": 15.72,
+          "probability": 0.999991774559021
+        },
+        {
+          "word": "بسور",
+          "start": 15.72,
+          "end": 16.42,
+          "probability": 0.996995617945989
+        },
+        {
+          "word": "له",
+          "start": 16.42,
+          "end": 17.02,
+          "probability": 0.9780727128187815
+        },
+        {
+          "word": "باب",
+          "start": 17.02,
+          "end": 17.7,
+          "probability": 0.9980334937572479
+        },
+        {
+          "word": "باطنه",
+          "start": 17.7,
+          "end": 18.62,
+          "probability": 0.9974386766552925
+        },
+        {
+          "word": "فيه",
+          "start": 18.62,
+          "end": 19.22,
+          "probability": 0.9243336081504822
+        },
+        {
+          "word": "الرحمه",
+          "start": 19.22,
+          "end": 22.2,
+          "probability": 0.9946946700414022
+        },
+        {
+          "word": "وظاهره",
+          "start": 22.2,
+          "end": 23.6,
+          "probability": 0.9984491884708404
+        },
+        {
+          "word": "من",
+          "start": 23.6,
+          "end": 24.22,
+          "probability": 0.9992453306913376
+        },
+        {
+          "word": "قبله",
+          "start": 24.22,
+          "end": 24.86,
+          "probability": 0.9997781664133072
+        },
+        {
+          "word": "العذاب",
+          "start": 24.86,
+          "end": 26.16,
+          "probability": 0.9910259991884232
+        }
+      ],
+      "avg_probability": 0.990749672868274,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057013_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 5
+        },
+        {
+          "clip_index": 1,
+          "file": "057013_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 5,
+          "word_end_index": 11
+        },
+        {
+          "clip_index": 2,
+          "file": "057013_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 11,
+          "word_end_index": 16
+        },
+        {
+          "clip_index": 3,
+          "file": "057013_003.wav",
+          "start": 15.0,
+          "end": 20.0,
+          "word_start_index": 16,
+          "word_end_index": 22
+        },
+        {
+          "clip_index": 4,
+          "file": "057013_004.wav",
+          "start": 20.0,
+          "end": 26.436,
+          "word_start_index": 22,
+          "word_end_index": 26
+        }
+      ]
+    },
+    "57:14": {
+      "surah": 57,
+      "ayah": 14,
+      "words": [
+        {
+          "word": "ينادونهم",
+          "start": 0.0,
+          "end": 1.24,
+          "probability": 0.9991861035426458
+        },
+        {
+          "word": "الم",
+          "start": 1.24,
+          "end": 1.62,
+          "probability": 0.9989612400531769
+        },
+        {
+          "word": "نكن",
+          "start": 1.62,
+          "end": 2.52,
+          "probability": 0.8209918912810584
+        },
+        {
+          "word": "معكم",
+          "start": 2.52,
+          "end": 3.74,
+          "probability": 0.9999932199716568
+        },
+        {
+          "word": "قالوا",
+          "start": 3.74,
+          "end": 4.36,
+          "probability": 0.9998429298400879
+        },
+        {
+          "word": "بلي",
+          "start": 4.36,
+          "end": 4.84,
+          "probability": 0.999903929233551
+        },
+        {
+          "word": "ولكنكم",
+          "start": 4.84,
+          "end": 6.2,
+          "probability": 0.9989279371041518
+        },
+        {
+          "word": "فتنتم",
+          "start": 6.2,
+          "end": 7.28,
+          "probability": 0.9998908758163452
+        },
+        {
+          "word": "انفسكم",
+          "start": 7.28,
+          "end": 8.54,
+          "probability": 0.999992311000824
+        },
+        {
+          "word": "وتربصتم",
+          "start": 8.54,
+          "end": 9.74,
+          "probability": 0.9999755422274271
+        },
+        {
+          "word": "وارتبتم",
+          "start": 9.74,
+          "end": 11.98,
+          "probability": 0.9965071082115173
+        },
+        {
+          "word": "وغرتكم",
+          "start": 11.98,
+          "end": 13.0,
+          "probability": 0.9998921247629019
+        },
+        {
+          "word": "الاماني",
+          "start": 13.0,
+          "end": 14.06,
+          "probability": 0.9995821606029164
+        },
+        {
+          "word": "حتي",
+          "start": 14.06,
+          "end": 14.7,
+          "probability": 0.9999722838401794
+        },
+        {
+          "word": "جاء",
+          "start": 14.7,
+          "end": 15.92,
+          "probability": 0.9998844116926193
+        },
+        {
+          "word": "امر",
+          "start": 15.92,
+          "end": 16.36,
+          "probability": 0.9999589323997498
+        },
+        {
+          "word": "الله",
+          "start": 16.36,
+          "end": 16.94,
+          "probability": 0.9999732971191406
+        },
+        {
+          "word": "وغركم",
+          "start": 16.94,
+          "end": 18.06,
+          "probability": 0.9998099532994357
+        },
+        {
+          "word": "بالله",
+          "start": 18.06,
+          "end": 18.8,
+          "probability": 0.9990794211626053
+        },
+        {
+          "word": "الغرور",
+          "start": 18.8,
+          "end": 19.74,
+          "probability": 0.8811459727585316
+        }
+      ],
+      "avg_probability": 0.9846735822960261,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057014_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 6
+        },
+        {
+          "clip_index": 1,
+          "file": "057014_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 6,
+          "word_end_index": 10
+        },
+        {
+          "clip_index": 2,
+          "file": "057014_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 10,
+          "word_end_index": 14
+        },
+        {
+          "clip_index": 3,
+          "file": "057014_003.wav",
+          "start": 15.0,
+          "end": 20.193,
+          "word_start_index": 14,
+          "word_end_index": 19
+        }
+      ]
+    },
+    "57:15": {
+      "surah": 57,
+      "ayah": 15,
+      "words": [
+        {
+          "word": "فاليوم",
+          "start": 0.0,
+          "end": 0.8,
+          "probability": 0.9998420178890228
+        },
+        {
+          "word": "لا",
+          "start": 0.8,
+          "end": 1.0,
+          "probability": 0.9999946355819702
+        },
+        {
+          "word": "يوخذ",
+          "start": 1.0,
+          "end": 1.62,
+          "probability": 0.9998718276619911
+        },
+        {
+          "word": "منكم",
+          "start": 1.62,
+          "end": 2.4,
+          "probability": 0.9999994933605194
+        },
+        {
+          "word": "فديه",
+          "start": 2.4,
+          "end": 3.2,
+          "probability": 0.9973199814558029
+        },
+        {
+          "word": "ولا",
+          "start": 3.2,
+          "end": 3.72,
+          "probability": 0.9999967336654663
+        },
+        {
+          "word": "من",
+          "start": 3.72,
+          "end": 4.02,
+          "probability": 0.9999991655349731
+        },
+        {
+          "word": "الذين",
+          "start": 4.02,
+          "end": 4.78,
+          "probability": 0.999997445515224
+        },
+        {
+          "word": "كفروا",
+          "start": 4.78,
+          "end": 5.5,
+          "probability": 0.9999885729381016
+        },
+        {
+          "word": "ماواكم",
+          "start": 5.5,
+          "end": 6.68,
+          "probability": 0.9828137105161493
+        },
+        {
+          "word": "النار",
+          "start": 6.68,
+          "end": 7.62,
+          "probability": 0.9999688863754272
+        },
+        {
+          "word": "هي",
+          "start": 7.62,
+          "end": 7.94,
+          "probability": 0.9984133392572403
+        },
+        {
+          "word": "مولاكم",
+          "start": 7.94,
+          "end": 8.96,
+          "probability": 0.9990475340323015
+        },
+        {
+          "word": "وبيس",
+          "start": 8.96,
+          "end": 9.62,
+          "probability": 0.999942772090435
+        },
+        {
+          "word": "المصير",
+          "start": 9.62,
+          "end": 10.88,
+          "probability": 0.9999818950891495
+        }
+      ],
+      "avg_probability": 0.9984785340642517,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057015_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 8
+        },
+        {
+          "clip_index": 1,
+          "file": "057015_001.wav",
+          "start": 5.0,
+          "end": 11.546,
+          "word_start_index": 8,
+          "word_end_index": 14
+        }
+      ]
+    },
+    "57:16": {
+      "surah": 57,
+      "ayah": 16,
+      "words": [
+        {
+          "word": "الم",
+          "start": 0.0,
+          "end": 1.38,
+          "probability": 0.9998156130313873
+        },
+        {
+          "word": "يان",
+          "start": 1.38,
+          "end": 1.84,
+          "probability": 0.9967470665772756
+        },
+        {
+          "word": "للذين",
+          "start": 1.84,
+          "end": 2.76,
+          "probability": 0.9997230238384671
+        },
+        {
+          "word": "امنوا",
+          "start": 2.76,
+          "end": 3.48,
+          "probability": 0.999996542930603
+        },
+        {
+          "word": "ان",
+          "start": 3.48,
+          "end": 4.06,
+          "probability": 0.999993622303009
+        },
+        {
+          "word": "تخشع",
+          "start": 4.06,
+          "end": 4.78,
+          "probability": 0.9998954385519028
+        },
+        {
+          "word": "قلوبهم",
+          "start": 4.78,
+          "end": 5.68,
+          "probability": 0.9999781370162963
+        },
+        {
+          "word": "لذكر",
+          "start": 5.68,
+          "end": 6.26,
+          "probability": 0.9999620690941811
+        },
+        {
+          "word": "الله",
+          "start": 6.26,
+          "end": 6.82,
+          "probability": 0.9999938011169434
+        },
+        {
+          "word": "وما",
+          "start": 6.82,
+          "end": 7.26,
+          "probability": 0.9999991416931152
+        },
+        {
+          "word": "نزل",
+          "start": 7.26,
+          "end": 7.76,
+          "probability": 0.9999056458473206
+        },
+        {
+          "word": "من",
+          "start": 7.76,
+          "end": 8.06,
+          "probability": 0.9999998807907104
+        },
+        {
+          "word": "الحق",
+          "start": 8.06,
+          "end": 8.94,
+          "probability": 0.9999873978751046
+        },
+        {
+          "word": "ولا",
+          "start": 8.94,
+          "end": 9.46,
+          "probability": 0.9999987602233886
+        },
+        {
+          "word": "يكونوا",
+          "start": 9.46,
+          "end": 10.26,
+          "probability": 0.999796986579895
+        },
+        {
+          "word": "كالذين",
+          "start": 10.26,
+          "end": 11.2,
+          "probability": 0.9996149142583212
+        },
+        {
+          "word": "اوتوا",
+          "start": 11.2,
+          "end": 11.66,
+          "probability": 0.9999357104301453
+        },
+        {
+          "word": "الكتاب",
+          "start": 11.66,
+          "end": 12.46,
+          "probability": 0.9999841898679733
+        },
+        {
+          "word": "من",
+          "start": 12.46,
+          "end": 12.94,
+          "probability": 0.999999463558197
+        },
+        {
+          "word": "قبل",
+          "start": 12.94,
+          "end": 13.44,
+          "probability": 0.9999709725379944
+        },
+        {
+          "word": "فطال",
+          "start": 13.44,
+          "end": 14.04,
+          "probability": 0.9992867509524027
+        },
+        {
+          "word": "عليهم",
+          "start": 14.04,
+          "end": 14.84,
+          "probability": 0.9999983072280884
+        },
+        {
+          "word": "الامد",
+          "start": 14.84,
+          "end": 15.58,
+          "probability": 0.9938850030303001
+        },
+        {
+          "word": "فقست",
+          "start": 15.58,
+          "end": 16.26,
+          "probability": 0.9945230334997177
+        },
+        {
+          "word": "قلوبهم",
+          "start": 16.26,
+          "end": 17.28,
+          "probability": 0.9999143302440643
+        },
+        {
+          "word": "وكثير",
+          "start": 17.28,
+          "end": 18.5,
+          "probability": 0.9999573603272438
+        },
+        {
+          "word": "منهم",
+          "start": 18.5,
+          "end": 19.3,
+          "probability": 0.9999986290931702
+        },
+        {
+          "word": "فاسقون",
+          "start": 19.3,
+          "end": 20.98,
+          "probability": 0.878251738846302
+        }
+      ],
+      "avg_probability": 0.9950397689765544,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057016_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 6
+        },
+        {
+          "clip_index": 1,
+          "file": "057016_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 6,
+          "word_end_index": 14
+        },
+        {
+          "clip_index": 2,
+          "file": "057016_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 14,
+          "word_end_index": 22
+        },
+        {
+          "clip_index": 3,
+          "file": "057016_003.wav",
+          "start": 15.0,
+          "end": 21.002,
+          "word_start_index": 22,
+          "word_end_index": 27
+        }
+      ]
+    },
+    "57:17": {
+      "surah": 57,
+      "ayah": 17,
+      "words": [
+        {
+          "word": "اعلموا",
+          "start": 0.0,
+          "end": 0.94,
+          "probability": 0.9996638127735683
+        },
+        {
+          "word": "ان",
+          "start": 0.94,
+          "end": 1.7,
+          "probability": 0.999895179271698
+        },
+        {
+          "word": "الله",
+          "start": 1.7,
+          "end": 2.32,
+          "probability": 0.9999985694885254
+        },
+        {
+          "word": "يحيي",
+          "start": 2.32,
+          "end": 2.84,
+          "probability": 0.9995483756065369
+        },
+        {
+          "word": "الارض",
+          "start": 2.84,
+          "end": 3.46,
+          "probability": 0.9999835640192032
+        },
+        {
+          "word": "بعد",
+          "start": 3.46,
+          "end": 3.94,
+          "probability": 0.9998797178268433
+        },
+        {
+          "word": "موتها",
+          "start": 3.94,
+          "end": 4.94,
+          "probability": 0.9998708234892951
+        },
+        {
+          "word": "قد",
+          "start": 4.94,
+          "end": 5.56,
+          "probability": 0.9999890327453613
+        },
+        {
+          "word": "بينا",
+          "start": 5.56,
+          "end": 6.66,
+          "probability": 0.9999657273292542
+        },
+        {
+          "word": "لكم",
+          "start": 6.66,
+          "end": 7.2,
+          "probability": 0.9999989668528239
+        },
+        {
+          "word": "الايات",
+          "start": 7.2,
+          "end": 8.34,
+          "probability": 0.9999831765890121
+        },
+        {
+          "word": "لعلكم",
+          "start": 8.34,
+          "end": 9.52,
+          "probability": 0.9999888376756148
+        },
+        {
+          "word": "تعقلون",
+          "start": 9.52,
+          "end": 11.76,
+          "probability": 0.9999869465827942
+        }
+      ],
+      "avg_probability": 0.9999040561731177,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057017_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 7
+        },
+        {
+          "clip_index": 1,
+          "file": "057017_001.wav",
+          "start": 5.0,
+          "end": 12.199,
+          "word_start_index": 7,
+          "word_end_index": 12
+        }
+      ]
+    },
+    "57:18": {
+      "surah": 57,
+      "ayah": 18,
+      "words": [
+        {
+          "word": "ان",
+          "start": 0.0,
+          "end": 0.68,
+          "probability": 0.999971866607666
+        },
+        {
+          "word": "المصدقين",
+          "start": 0.68,
+          "end": 2.0,
+          "probability": 0.9807598633425576
+        },
+        {
+          "word": "والمصدقات",
+          "start": 2.0,
+          "end": 3.54,
+          "probability": 0.9629477504640818
+        },
+        {
+          "word": "واقرضوا",
+          "start": 3.54,
+          "end": 4.38,
+          "probability": 0.9900485114617781
+        },
+        {
+          "word": "الله",
+          "start": 4.38,
+          "end": 4.92,
+          "probability": 0.9999938488006592
+        },
+        {
+          "word": "قرضا",
+          "start": 4.92,
+          "end": 5.52,
+          "probability": 0.9989822251456124
+        },
+        {
+          "word": "حسنا",
+          "start": 5.52,
+          "end": 6.16,
+          "probability": 0.9999400462423053
+        },
+        {
+          "word": "يضاعف",
+          "start": 6.16,
+          "end": 7.2,
+          "probability": 0.9999710768461227
+        },
+        {
+          "word": "لهم",
+          "start": 7.2,
+          "end": 7.62,
+          "probability": 0.9999914566675822
+        },
+        {
+          "word": "ولهم",
+          "start": 7.62,
+          "end": 8.2,
+          "probability": 0.9999981075525284
+        },
+        {
+          "word": "اجر",
+          "start": 8.2,
+          "end": 8.96,
+          "probability": 0.9985664387543997
+        },
+        {
+          "word": "كريم",
+          "start": 8.96,
+          "end": 9.92,
+          "probability": 0.9998642206192017
+        }
+      ],
+      "avg_probability": 0.9942529510420414,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057018_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 5
+        },
+        {
+          "clip_index": 1,
+          "file": "057018_001.wav",
+          "start": 5.0,
+          "end": 10.266,
+          "word_start_index": 5,
+          "word_end_index": 11
+        }
+      ]
+    },
+    "57:19": {
+      "surah": 57,
+      "ayah": 19,
+      "words": [
+        {
+          "word": "والذين",
+          "start": 0.0,
+          "end": 1.02,
+          "probability": 0.9999816682603624
+        },
+        {
+          "word": "امنوا",
+          "start": 1.02,
+          "end": 1.74,
+          "probability": 0.999998152256012
+        },
+        {
+          "word": "بالله",
+          "start": 1.74,
+          "end": 2.5,
+          "probability": 0.999982014298439
+        },
+        {
+          "word": "ورسله",
+          "start": 2.5,
+          "end": 3.48,
+          "probability": 0.9999974727630615
+        },
+        {
+          "word": "اوليك",
+          "start": 3.48,
+          "end": 5.16,
+          "probability": 0.9999876469373703
+        },
+        {
+          "word": "هم",
+          "start": 5.16,
+          "end": 5.44,
+          "probability": 0.9999904334545135
+        },
+        {
+          "word": "الصديقون",
+          "start": 5.44,
+          "end": 7.26,
+          "probability": 0.9929727494716645
+        },
+        {
+          "word": "والشهداء",
+          "start": 7.26,
+          "end": 9.02,
+          "probability": 0.9998655716578165
+        },
+        {
+          "word": "عند",
+          "start": 9.02,
+          "end": 9.72,
+          "probability": 0.9999873240788778
+        },
+        {
+          "word": "ربهم",
+          "start": 9.72,
+          "end": 10.44,
+          "probability": 0.9999942382176717
+        },
+        {
+          "word": "لهم",
+          "start": 10.44,
+          "end": 10.9,
+          "probability": 0.9999919931093851
+        },
+        {
+          "word": "اجرهم",
+          "start": 10.9,
+          "end": 11.7,
+          "probability": 0.9999922156333924
+        },
+        {
+          "word": "ونورهم",
+          "start": 11.7,
+          "end": 12.9,
+          "probability": 0.9999783158302307
+        },
+        {
+          "word": "والذين",
+          "start": 12.9,
+          "end": 13.9,
+          "probability": 0.9999549190203348
+        },
+        {
+          "word": "كفروا",
+          "start": 13.9,
+          "end": 14.54,
+          "probability": 0.9999906165259225
+        },
+        {
+          "word": "وكذبوا",
+          "start": 14.54,
+          "end": 15.5,
+          "probability": 0.9998645842075348
+        },
+        {
+          "word": "باياتنا",
+          "start": 15.5,
+          "end": 16.78,
+          "probability": 0.9999749227003618
+        },
+        {
+          "word": "اوليك",
+          "start": 16.78,
+          "end": 18.36,
+          "probability": 0.9999839216470718
+        },
+        {
+          "word": "اصحاب",
+          "start": 18.36,
+          "end": 19.1,
+          "probability": 0.999964639544487
+        },
+        {
+          "word": "الجحيم",
+          "start": 19.1,
+          "end": 20.48,
+          "probability": 0.999978318810463
+        }
+      ],
+      "avg_probability": 0.9996215859212485,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057019_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 4
+        },
+        {
+          "clip_index": 1,
+          "file": "057019_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 4,
+          "word_end_index": 9
+        },
+        {
+          "clip_index": 2,
+          "file": "057019_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 9,
+          "word_end_index": 15
+        },
+        {
+          "clip_index": 3,
+          "file": "057019_003.wav",
+          "start": 15.0,
+          "end": 20.976,
+          "word_start_index": 15,
+          "word_end_index": 19
+        }
+      ]
+    },
+    "57:20": {
+      "surah": 57,
+      "ayah": 20,
+      "words": [
+        {
+          "word": "اعلموا",
+          "start": 0.0,
+          "end": 0.84,
+          "probability": 0.9993289027895246
+        },
+        {
+          "word": "انما",
+          "start": 0.84,
+          "end": 1.8,
+          "probability": 0.9998946413397789
+        },
+        {
+          "word": "الحياه",
+          "start": 1.8,
+          "end": 2.54,
+          "probability": 0.9999111360973783
+        },
+        {
+          "word": "الدنيا",
+          "start": 2.54,
+          "end": 3.28,
+          "probability": 0.9999740570783615
+        },
+        {
+          "word": "لعب",
+          "start": 3.28,
+          "end": 4.04,
+          "probability": 0.9999182124932607
+        },
+        {
+          "word": "ولهو",
+          "start": 4.04,
+          "end": 4.56,
+          "probability": 0.9972357054551443
+        },
+        {
+          "word": "وزينه",
+          "start": 4.56,
+          "end": 5.96,
+          "probability": 0.9565329700708389
+        },
+        {
+          "word": "وتفاخر",
+          "start": 5.96,
+          "end": 7.06,
+          "probability": 0.7803667684396108
+        },
+        {
+          "word": "بينكم",
+          "start": 7.06,
+          "end": 8.1,
+          "probability": 0.9931520700454712
+        },
+        {
+          "word": "وتكاثر",
+          "start": 8.1,
+          "end": 9.26,
+          "probability": 0.9269538998603821
+        },
+        {
+          "word": "في",
+          "start": 9.26,
+          "end": 9.54,
+          "probability": 0.9999943176905314
+        },
+        {
+          "word": "الاموال",
+          "start": 9.54,
+          "end": 10.36,
+          "probability": 0.9999856114387512
+        },
+        {
+          "word": "والاولاد",
+          "start": 10.36,
+          "end": 11.78,
+          "probability": 0.999968538681666
+        },
+        {
+          "word": "كمثل",
+          "start": 11.78,
+          "end": 12.96,
+          "probability": 0.9914789348840714
+        },
+        {
+          "word": "غيث",
+          "start": 12.96,
+          "end": 13.52,
+          "probability": 0.9889483352502187
+        },
+        {
+          "word": "اعجب",
+          "start": 13.52,
+          "end": 14.14,
+          "probability": 0.9500415921211243
+        },
+        {
+          "word": "الكفار",
+          "start": 14.14,
+          "end": 15.02,
+          "probability": 0.9999779462814331
+        },
+        {
+          "word": "نباته",
+          "start": 15.02,
+          "end": 15.84,
+          "probability": 0.9988549575209618
+        },
+        {
+          "word": "ثم",
+          "start": 15.84,
+          "end": 16.62,
+          "probability": 0.9999198317527771
+        },
+        {
+          "word": "يهيج",
+          "start": 16.62,
+          "end": 17.22,
+          "probability": 0.9683892386300224
+        },
+        {
+          "word": "فتراه",
+          "start": 17.22,
+          "end": 18.1,
+          "probability": 0.9525130212306976
+        },
+        {
+          "word": "مصفرا",
+          "start": 18.1,
+          "end": 18.74,
+          "probability": 0.8575071266719273
+        },
+        {
+          "word": "ثم",
+          "start": 18.74,
+          "end": 19.7,
+          "probability": 0.7756376905100686
+        },
+        {
+          "word": "يكون",
+          "start": 19.7,
+          "end": 20.28,
+          "probability": 0.9985882242520651
+        },
+        {
+          "word": "حطاما",
+          "start": 20.28,
+          "end": 21.14,
+          "probability": 0.9839448162487575
+        },
+        {
+          "word": "وفي",
+          "start": 21.14,
+          "end": 22.02,
+          "probability": 0.9022219061851502
+        },
+        {
+          "word": "الاخره",
+          "start": 22.02,
+          "end": 22.7,
+          "probability": 0.8917548105948501
+        },
+        {
+          "word": "عذاب",
+          "start": 22.7,
+          "end": 23.42,
+          "probability": 0.9736631736159325
+        },
+        {
+          "word": "شديد",
+          "start": 23.42,
+          "end": 25.24,
+          "probability": 0.8657771199941635
+        },
+        {
+          "word": "ومغفره",
+          "start": 25.24,
+          "end": 26.1,
+          "probability": 0.9144333142500657
+        },
+        {
+          "word": "من",
+          "start": 26.1,
+          "end": 26.62,
+          "probability": 0.9999996423721313
+        },
+        {
+          "word": "الله",
+          "start": 26.62,
+          "end": 27.2,
+          "probability": 0.999996566772461
+        },
+        {
+          "word": "ورضوان",
+          "start": 27.2,
+          "end": 28.9,
+          "probability": 0.9304801762104035
+        },
+        {
+          "word": "وما",
+          "start": 28.9,
+          "end": 29.36,
+          "probability": 0.9999938249588013
+        },
+        {
+          "word": "الحياه",
+          "start": 29.36,
+          "end": 30.1,
+          "probability": 0.999724441104465
+        },
+        {
+          "word": "الدنيا",
+          "start": 30.1,
+          "end": 31.1,
+          "probability": 0.999961607158184
+        },
+        {
+          "word": "الا",
+          "start": 31.1,
+          "end": 31.7,
+          "probability": 0.9999647239844004
+        },
+        {
+          "word": "متاع",
+          "start": 31.7,
+          "end": 32.42,
+          "probability": 0.9998445510864258
+        },
+        {
+          "word": "الغرور",
+          "start": 32.42,
+          "end": 33.56,
+          "probability": 0.9992890134453773
+        }
+      ],
+      "avg_probability": 0.9640031645786572,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057020_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 6
+        },
+        {
+          "clip_index": 1,
+          "file": "057020_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 6,
+          "word_end_index": 11
+        },
+        {
+          "clip_index": 2,
+          "file": "057020_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 11,
+          "word_end_index": 16
+        },
+        {
+          "clip_index": 3,
+          "file": "057020_003.wav",
+          "start": 15.0,
+          "end": 20.0,
+          "word_start_index": 16,
+          "word_end_index": 23
+        },
+        {
+          "clip_index": 4,
+          "file": "057020_004.wav",
+          "start": 20.0,
+          "end": 25.0,
+          "word_start_index": 23,
+          "word_end_index": 28
+        },
+        {
+          "clip_index": 5,
+          "file": "057020_005.wav",
+          "start": 25.0,
+          "end": 33.776,
+          "word_start_index": 28,
+          "word_end_index": 38
+        }
+      ]
+    },
+    "57:21": {
+      "surah": 57,
+      "ayah": 21,
+      "words": [
+        {
+          "word": "سابقوا",
+          "start": 0.0,
+          "end": 0.86,
+          "probability": 0.9994321124894279
+        },
+        {
+          "word": "الي",
+          "start": 0.86,
+          "end": 1.28,
+          "probability": 0.9999288439750671
+        },
+        {
+          "word": "مغفره",
+          "start": 1.28,
+          "end": 2.34,
+          "probability": 0.9999879837036133
+        },
+        {
+          "word": "من",
+          "start": 2.34,
+          "end": 2.68,
+          "probability": 0.9999988377094269
+        },
+        {
+          "word": "ربكم",
+          "start": 2.68,
+          "end": 3.5,
+          "probability": 0.9999929269154867
+        },
+        {
+          "word": "وجنه",
+          "start": 3.5,
+          "end": 4.46,
+          "probability": 0.9998868041568332
+        },
+        {
+          "word": "عرضها",
+          "start": 4.46,
+          "end": 5.26,
+          "probability": 0.9997813039355807
+        },
+        {
+          "word": "كعرض",
+          "start": 5.26,
+          "end": 5.88,
+          "probability": 0.9678932726383209
+        },
+        {
+          "word": "السماء",
+          "start": 5.88,
+          "end": 7.3,
+          "probability": 0.9999646885054452
+        },
+        {
+          "word": "والارض",
+          "start": 7.3,
+          "end": 8.28,
+          "probability": 0.9999948263168335
+        },
+        {
+          "word": "اعدت",
+          "start": 8.28,
+          "end": 9.02,
+          "probability": 0.999662180741628
+        },
+        {
+          "word": "للذين",
+          "start": 9.02,
+          "end": 9.88,
+          "probability": 0.999994330936008
+        },
+        {
+          "word": "امنوا",
+          "start": 9.88,
+          "end": 10.56,
+          "probability": 0.9999964833259583
+        },
+        {
+          "word": "بالله",
+          "start": 10.56,
+          "end": 11.28,
+          "probability": 0.9999922513961792
+        },
+        {
+          "word": "ورسله",
+          "start": 11.28,
+          "end": 12.28,
+          "probability": 0.9999923586845398
+        },
+        {
+          "word": "ذلك",
+          "start": 12.28,
+          "end": 13.0,
+          "probability": 0.9999816616376241
+        },
+        {
+          "word": "فضل",
+          "start": 13.0,
+          "end": 13.48,
+          "probability": 0.9990492363770803
+        },
+        {
+          "word": "الله",
+          "start": 13.48,
+          "end": 14.06,
+          "probability": 0.9999965906143189
+        },
+        {
+          "word": "يوتيه",
+          "start": 14.06,
+          "end": 14.84,
+          "probability": 0.9939716855684916
+        },
+        {
+          "word": "من",
+          "start": 14.84,
+          "end": 15.28,
+          "probability": 0.999990701675415
+        },
+        {
+          "word": "يشاء",
+          "start": 15.28,
+          "end": 16.66,
+          "probability": 0.9999919732411703
+        },
+        {
+          "word": "والله",
+          "start": 16.66,
+          "end": 17.48,
+          "probability": 0.9999837726354599
+        },
+        {
+          "word": "ذو",
+          "start": 17.48,
+          "end": 17.68,
+          "probability": 0.9985100626945496
+        },
+        {
+          "word": "الفضل",
+          "start": 17.68,
+          "end": 18.26,
+          "probability": 0.9997638016939163
+        },
+        {
+          "word": "العظيم",
+          "start": 18.26,
+          "end": 19.24,
+          "probability": 0.9992381110787392
+        }
+      ],
+      "avg_probability": 0.9982790721058846,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057021_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 6
+        },
+        {
+          "clip_index": 1,
+          "file": "057021_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 6,
+          "word_end_index": 12
+        },
+        {
+          "clip_index": 2,
+          "file": "057021_002.wav",
+          "start": 10.0,
+          "end": 19.644,
+          "word_start_index": 12,
+          "word_end_index": 24
+        }
+      ]
+    },
+    "57:22": {
+      "surah": 57,
+      "ayah": 22,
+      "words": [
+        {
+          "word": "ما",
+          "start": 0.0,
+          "end": 0.44,
+          "probability": 0.9999924500783285
+        },
+        {
+          "word": "اصاب",
+          "start": 0.44,
+          "end": 1.1,
+          "probability": 0.9998717804749807
+        },
+        {
+          "word": "من",
+          "start": 1.1,
+          "end": 1.48,
+          "probability": 0.9999958276748657
+        },
+        {
+          "word": "مصيبه",
+          "start": 1.48,
+          "end": 2.62,
+          "probability": 0.9998917977015177
+        },
+        {
+          "word": "في",
+          "start": 2.62,
+          "end": 2.9,
+          "probability": 0.9999962647755941
+        },
+        {
+          "word": "الارض",
+          "start": 2.9,
+          "end": 3.46,
+          "probability": 0.9999950379133224
+        },
+        {
+          "word": "ولا",
+          "start": 3.46,
+          "end": 3.84,
+          "probability": 0.9999296545982361
+        },
+        {
+          "word": "في",
+          "start": 3.84,
+          "end": 4.2,
+          "probability": 0.9999915361404419
+        },
+        {
+          "word": "انفسكم",
+          "start": 4.2,
+          "end": 5.46,
+          "probability": 0.9999851286411285
+        },
+        {
+          "word": "الا",
+          "start": 5.46,
+          "end": 5.98,
+          "probability": 0.9999805688858032
+        },
+        {
+          "word": "في",
+          "start": 5.98,
+          "end": 6.28,
+          "probability": 0.9999963442484537
+        },
+        {
+          "word": "كتاب",
+          "start": 6.28,
+          "end": 7.1,
+          "probability": 0.9999298055966696
+        },
+        {
+          "word": "من",
+          "start": 7.1,
+          "end": 7.86,
+          "probability": 0.9999992251396179
+        },
+        {
+          "word": "قبل",
+          "start": 7.86,
+          "end": 8.32,
+          "probability": 0.9999483923117319
+        },
+        {
+          "word": "ان",
+          "start": 8.32,
+          "end": 8.82,
+          "probability": 0.9997655153274536
+        },
+        {
+          "word": "نبراها",
+          "start": 8.82,
+          "end": 10.0,
+          "probability": 0.995124491778287
+        },
+        {
+          "word": "ان",
+          "start": 10.0,
+          "end": 10.84,
+          "probability": 0.9998557686805725
+        },
+        {
+          "word": "ذلك",
+          "start": 10.84,
+          "end": 11.58,
+          "probability": 0.9992695450782776
+        },
+        {
+          "word": "علي",
+          "start": 11.58,
+          "end": 12.0,
+          "probability": 0.9999971866607666
+        },
+        {
+          "word": "الله",
+          "start": 12.0,
+          "end": 12.64,
+          "probability": 0.9999876499176026
+        },
+        {
+          "word": "يسير",
+          "start": 12.64,
+          "end": 14.0,
+          "probability": 0.9088363796472549
+        }
+      ],
+      "avg_probability": 0.9953495405367099,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057022_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 8
+        },
+        {
+          "clip_index": 1,
+          "file": "057022_001.wav",
+          "start": 5.0,
+          "end": 14.211,
+          "word_start_index": 8,
+          "word_end_index": 20
+        }
+      ]
+    },
+    "57:23": {
+      "surah": 57,
+      "ayah": 23,
+      "words": [
+        {
+          "word": "لكيلا",
+          "start": 0.0,
+          "end": 0.82,
+          "probability": 0.9878436989254422
+        },
+        {
+          "word": "تاسوا",
+          "start": 0.82,
+          "end": 1.46,
+          "probability": 0.9973870515823364
+        },
+        {
+          "word": "علي",
+          "start": 1.46,
+          "end": 1.92,
+          "probability": 0.9999792098999023
+        },
+        {
+          "word": "ما",
+          "start": 1.92,
+          "end": 2.22,
+          "probability": 0.9999415477116903
+        },
+        {
+          "word": "فاتكم",
+          "start": 2.22,
+          "end": 3.02,
+          "probability": 0.9817713722586632
+        },
+        {
+          "word": "ولا",
+          "start": 3.02,
+          "end": 3.4,
+          "probability": 0.9999991178512573
+        },
+        {
+          "word": "تفرحوا",
+          "start": 3.4,
+          "end": 4.16,
+          "probability": 0.9999763435787625
+        },
+        {
+          "word": "بما",
+          "start": 4.16,
+          "end": 4.66,
+          "probability": 0.99999098777771
+        },
+        {
+          "word": "اتاكم",
+          "start": 4.66,
+          "end": 5.88,
+          "probability": 0.9999059289693832
+        },
+        {
+          "word": "والله",
+          "start": 5.88,
+          "end": 6.72,
+          "probability": 0.9999958276748657
+        },
+        {
+          "word": "لا",
+          "start": 6.72,
+          "end": 7.0,
+          "probability": 0.9999977747599283
+        },
+        {
+          "word": "يحب",
+          "start": 7.0,
+          "end": 7.66,
+          "probability": 0.9999804496765137
+        },
+        {
+          "word": "كل",
+          "start": 7.66,
+          "end": 8.12,
+          "probability": 0.9999881505966186
+        },
+        {
+          "word": "مختال",
+          "start": 8.12,
+          "end": 9.12,
+          "probability": 0.9769586101174355
+        },
+        {
+          "word": "فخور",
+          "start": 9.12,
+          "end": 10.18,
+          "probability": 0.9988600512345632
+        }
+      ],
+      "avg_probability": 0.9961717415076715,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057023_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 8
+        },
+        {
+          "clip_index": 1,
+          "file": "057023_001.wav",
+          "start": 5.0,
+          "end": 10.449,
+          "word_start_index": 8,
+          "word_end_index": 14
+        }
+      ]
+    },
+    "57:24": {
+      "surah": 57,
+      "ayah": 24,
+      "words": [
+        {
+          "word": "الذين",
+          "start": 0.0,
+          "end": 0.86,
+          "probability": 0.9997676951544625
+        },
+        {
+          "word": "يبخلون",
+          "start": 0.86,
+          "end": 1.74,
+          "probability": 0.9994640409946441
+        },
+        {
+          "word": "ويامرون",
+          "start": 1.74,
+          "end": 2.76,
+          "probability": 0.9999895989894867
+        },
+        {
+          "word": "الناس",
+          "start": 2.76,
+          "end": 3.62,
+          "probability": 0.9999564170837403
+        },
+        {
+          "word": "بالبخل",
+          "start": 3.62,
+          "end": 4.36,
+          "probability": 0.9998988151550293
+        },
+        {
+          "word": "ومن",
+          "start": 4.36,
+          "end": 5.34,
+          "probability": 0.9999951918919882
+        },
+        {
+          "word": "يتول",
+          "start": 5.34,
+          "end": 6.08,
+          "probability": 0.999976204501258
+        },
+        {
+          "word": "فان",
+          "start": 6.08,
+          "end": 6.94,
+          "probability": 0.9818669727870396
+        },
+        {
+          "word": "الله",
+          "start": 6.94,
+          "end": 7.56,
+          "probability": 0.9999929904937744
+        },
+        {
+          "word": "هو",
+          "start": 7.56,
+          "end": 7.88,
+          "probability": 0.9999433159828186
+        },
+        {
+          "word": "الغني",
+          "start": 7.88,
+          "end": 8.62,
+          "probability": 0.9999274412790934
+        },
+        {
+          "word": "الحميد",
+          "start": 8.62,
+          "end": 9.88,
+          "probability": 0.9996292367577553
+        }
+      ],
+      "avg_probability": 0.9983673267559241,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057024_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 5
+        },
+        {
+          "clip_index": 1,
+          "file": "057024_001.wav",
+          "start": 5.0,
+          "end": 10.344,
+          "word_start_index": 5,
+          "word_end_index": 11
+        }
+      ]
+    },
+    "57:25": {
+      "surah": 57,
+      "ayah": 25,
+      "words": [
+        {
+          "word": "لقد",
+          "start": 0.0,
+          "end": 1.2,
+          "probability": 0.9999881386756897
+        },
+        {
+          "word": "ارسلنا",
+          "start": 1.2,
+          "end": 2.1,
+          "probability": 0.9999857490712946
+        },
+        {
+          "word": "رسلنا",
+          "start": 2.1,
+          "end": 2.88,
+          "probability": 0.9998966256777445
+        },
+        {
+          "word": "بالبينات",
+          "start": 2.88,
+          "end": 4.08,
+          "probability": 0.9999824854043814
+        },
+        {
+          "word": "وانزلنا",
+          "start": 4.08,
+          "end": 5.46,
+          "probability": 0.9999956992956308
+        },
+        {
+          "word": "معهم",
+          "start": 5.46,
+          "end": 6.06,
+          "probability": 0.9999965280294418
+        },
+        {
+          "word": "الكتاب",
+          "start": 6.06,
+          "end": 6.82,
+          "probability": 0.9999668300151825
+        },
+        {
+          "word": "والميزان",
+          "start": 6.82,
+          "end": 7.92,
+          "probability": 0.9997686526992104
+        },
+        {
+          "word": "ليقوم",
+          "start": 7.92,
+          "end": 8.64,
+          "probability": 0.999785877764225
+        },
+        {
+          "word": "الناس",
+          "start": 8.64,
+          "end": 9.46,
+          "probability": 0.9999276280403138
+        },
+        {
+          "word": "بالقسط",
+          "start": 9.46,
+          "end": 10.26,
+          "probability": 0.9998852133750915
+        },
+        {
+          "word": "وانزلنا",
+          "start": 10.26,
+          "end": 11.74,
+          "probability": 0.999988289979788
+        },
+        {
+          "word": "الحديد",
+          "start": 11.74,
+          "end": 12.46,
+          "probability": 0.9911787211894989
+        },
+        {
+          "word": "فيه",
+          "start": 12.46,
+          "end": 12.88,
+          "probability": 0.9998734712600708
+        },
+        {
+          "word": "باس",
+          "start": 12.88,
+          "end": 13.56,
+          "probability": 0.999807208776474
+        },
+        {
+          "word": "شديد",
+          "start": 13.56,
+          "end": 14.58,
+          "probability": 0.999974528948466
+        },
+        {
+          "word": "ومنافع",
+          "start": 14.58,
+          "end": 15.54,
+          "probability": 0.9998394250869751
+        },
+        {
+          "word": "للناس",
+          "start": 15.54,
+          "end": 16.62,
+          "probability": 0.9998209103941917
+        },
+        {
+          "word": "وليعلم",
+          "start": 16.62,
+          "end": 17.72,
+          "probability": 0.9973132560650507
+        },
+        {
+          "word": "الله",
+          "start": 17.72,
+          "end": 18.36,
+          "probability": 0.999999213218689
+        },
+        {
+          "word": "من",
+          "start": 18.36,
+          "end": 18.88,
+          "probability": 0.9999213367700577
+        },
+        {
+          "word": "ينصره",
+          "start": 18.88,
+          "end": 19.92,
+          "probability": 0.9998373568058014
+        },
+        {
+          "word": "ورسله",
+          "start": 19.92,
+          "end": 20.82,
+          "probability": 0.99997318983078
+        },
+        {
+          "word": "بالغيب",
+          "start": 20.82,
+          "end": 21.96,
+          "probability": 0.9811447620391845
+        },
+        {
+          "word": "ان",
+          "start": 21.96,
+          "end": 22.86,
+          "probability": 0.9998317122459411
+        },
+        {
+          "word": "الله",
+          "start": 22.86,
+          "end": 23.44,
+          "probability": 0.99999098777771
+        },
+        {
+          "word": "قوي",
+          "start": 23.44,
+          "end": 23.9,
+          "probability": 0.9946386814117432
+        },
+        {
+          "word": "عزيز",
+          "start": 24.28,
+          "end": 25.46,
+          "probability": 0.9998490469796317
+        }
+      ],
+      "avg_probability": 0.9986486259581522,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057025_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 4
+        },
+        {
+          "clip_index": 1,
+          "file": "057025_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 4,
+          "word_end_index": 10
+        },
+        {
+          "clip_index": 2,
+          "file": "057025_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 10,
+          "word_end_index": 16
+        },
+        {
+          "clip_index": 3,
+          "file": "057025_003.wav",
+          "start": 15.0,
+          "end": 20.0,
+          "word_start_index": 16,
+          "word_end_index": 22
+        },
+        {
+          "clip_index": 4,
+          "file": "057025_004.wav",
+          "start": 20.0,
+          "end": 25.652,
+          "word_start_index": 22,
+          "word_end_index": 27
+        }
+      ]
+    },
+    "57:26": {
+      "surah": 57,
+      "ayah": 26,
+      "words": [
+        {
+          "word": "ولقد",
+          "start": 0.0,
+          "end": 0.64,
+          "probability": 0.999993622303009
+        },
+        {
+          "word": "ارسلنا",
+          "start": 0.64,
+          "end": 1.52,
+          "probability": 0.9999864643270319
+        },
+        {
+          "word": "نوحا",
+          "start": 1.52,
+          "end": 2.28,
+          "probability": 0.9999453127384186
+        },
+        {
+          "word": "وابراهيم",
+          "start": 2.28,
+          "end": 3.48,
+          "probability": 0.9998893688122431
+        },
+        {
+          "word": "وجعلنا",
+          "start": 3.48,
+          "end": 4.36,
+          "probability": 0.9990020015022971
+        },
+        {
+          "word": "في",
+          "start": 4.36,
+          "end": 4.68,
+          "probability": 0.9999978542327881
+        },
+        {
+          "word": "ذريتهما",
+          "start": 4.68,
+          "end": 6.04,
+          "probability": 0.999536911646525
+        },
+        {
+          "word": "النبوه",
+          "start": 6.04,
+          "end": 6.92,
+          "probability": 0.9967150330543518
+        },
+        {
+          "word": "والكتاب",
+          "start": 6.92,
+          "end": 8.28,
+          "probability": 0.999928605556488
+        },
+        {
+          "word": "فمنهم",
+          "start": 8.28,
+          "end": 9.54,
+          "probability": 0.9999879360198974
+        },
+        {
+          "word": "مهتد",
+          "start": 9.54,
+          "end": 10.42,
+          "probability": 0.9997599273920059
+        },
+        {
+          "word": "وكثير",
+          "start": 10.42,
+          "end": 11.46,
+          "probability": 0.9999715387821198
+        },
+        {
+          "word": "منهم",
+          "start": 11.46,
+          "end": 12.2,
+          "probability": 0.9999991208314896
+        },
+        {
+          "word": "فاسقون",
+          "start": 12.2,
+          "end": 13.82,
+          "probability": 0.9970711469650269
+        }
+      ],
+      "avg_probability": 0.9994132031545495,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057026_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 6
+        },
+        {
+          "clip_index": 1,
+          "file": "057026_001.wav",
+          "start": 5.0,
+          "end": 14.132,
+          "word_start_index": 6,
+          "word_end_index": 13
+        }
+      ]
+    },
+    "57:27": {
+      "surah": 57,
+      "ayah": 27,
+      "words": [
+        {
+          "word": "ثم",
+          "start": 0.0,
+          "end": 1.04,
+          "probability": 0.9999809980392456
+        },
+        {
+          "word": "قفينا",
+          "start": 1.04,
+          "end": 1.96,
+          "probability": 0.9998085856437683
+        },
+        {
+          "word": "علي",
+          "start": 1.96,
+          "end": 2.4,
+          "probability": 0.9999937057495117
+        },
+        {
+          "word": "اثارهم",
+          "start": 2.4,
+          "end": 3.68,
+          "probability": 0.9997805092069838
+        },
+        {
+          "word": "برسلنا",
+          "start": 3.68,
+          "end": 4.6,
+          "probability": 0.9999777295372703
+        },
+        {
+          "word": "وقفينا",
+          "start": 4.6,
+          "end": 5.64,
+          "probability": 0.9998335093259811
+        },
+        {
+          "word": "بعيسي",
+          "start": 5.64,
+          "end": 6.34,
+          "probability": 0.9998355135321617
+        },
+        {
+          "word": "ابن",
+          "start": 6.34,
+          "end": 6.64,
+          "probability": 0.9971732944250107
+        },
+        {
+          "word": "مريم",
+          "start": 6.64,
+          "end": 7.18,
+          "probability": 0.9996940866112709
+        },
+        {
+          "word": "واتيناه",
+          "start": 7.18,
+          "end": 8.42,
+          "probability": 0.9999579389890035
+        },
+        {
+          "word": "الانجيل",
+          "start": 8.42,
+          "end": 12.3,
+          "probability": 0.9999143362045289
+        },
+        {
+          "word": "وجعلنا",
+          "start": 12.3,
+          "end": 13.22,
+          "probability": 0.9959612380374562
+        },
+        {
+          "word": "في",
+          "start": 13.22,
+          "end": 13.48,
+          "probability": 0.9999984502792358
+        },
+        {
+          "word": "قلوب",
+          "start": 13.48,
+          "end": 14.14,
+          "probability": 0.9999463061491648
+        },
+        {
+          "word": "الذين",
+          "start": 14.14,
+          "end": 14.82,
+          "probability": 0.9999837875366211
+        },
+        {
+          "word": "اتبعوه",
+          "start": 14.82,
+          "end": 15.5,
+          "probability": 0.981442908445994
+        },
+        {
+          "word": "رافه",
+          "start": 15.5,
+          "end": 16.46,
+          "probability": 0.970005989074707
+        },
+        {
+          "word": "ورحمه",
+          "start": 16.46,
+          "end": 17.46,
+          "probability": 0.9999429166316987
+        },
+        {
+          "word": "ورهبانيه",
+          "start": 17.46,
+          "end": 18.92,
+          "probability": 0.9986845691998799
+        },
+        {
+          "word": "ابتدعوها",
+          "start": 18.92,
+          "end": 20.04,
+          "probability": 0.9735708187023798
+        },
+        {
+          "word": "ما",
+          "start": 20.04,
+          "end": 20.38,
+          "probability": 0.9999931255976359
+        },
+        {
+          "word": "كتبناها",
+          "start": 20.38,
+          "end": 21.44,
+          "probability": 0.9867932146245783
+        },
+        {
+          "word": "عليهم",
+          "start": 21.44,
+          "end": 22.14,
+          "probability": 0.9999913811683655
+        },
+        {
+          "word": "الا",
+          "start": 22.14,
+          "end": 22.68,
+          "probability": 0.9996425211429596
+        },
+        {
+          "word": "ابتغاء",
+          "start": 22.68,
+          "end": 23.86,
+          "probability": 0.9705847278237343
+        },
+        {
+          "word": "رضوان",
+          "start": 23.86,
+          "end": 24.88,
+          "probability": 0.9796558320522308
+        },
+        {
+          "word": "الله",
+          "start": 24.88,
+          "end": 28.88,
+          "probability": 0.9998781383037567
+        },
+        {
+          "word": "فما",
+          "start": 28.88,
+          "end": 29.18,
+          "probability": 0.0
+        },
+        {
+          "word": "رعوها",
+          "start": 29.18,
+          "end": 29.48,
+          "probability": 0.0
+        },
+        {
+          "word": "حق",
+          "start": 29.48,
+          "end": 29.78,
+          "probability": 0.0
+        },
+        {
+          "word": "رعايتها",
+          "start": 29.78,
+          "end": 30.080000000000002,
+          "probability": 0.0
+        },
+        {
+          "word": "فاتينا",
+          "start": 28.88,
+          "end": 29.98,
+          "probability": 0.9971252083778381
+        },
+        {
+          "word": "الذين",
+          "start": 29.98,
+          "end": 30.7,
+          "probability": 0.9999989952359881
+        },
+        {
+          "word": "امنوا",
+          "start": 30.7,
+          "end": 31.4,
+          "probability": 0.9999943971633911
+        },
+        {
+          "word": "منهم",
+          "start": 31.4,
+          "end": 32.02,
+          "probability": 0.9999994039535522
+        },
+        {
+          "word": "اجرهم",
+          "start": 32.02,
+          "end": 32.98,
+          "probability": 0.9999936938285827
+        },
+        {
+          "word": "وكثير",
+          "start": 32.98,
+          "end": 34.16,
+          "probability": 0.9999717324972153
+        },
+        {
+          "word": "منهم",
+          "start": 34.16,
+          "end": 34.86,
+          "probability": 0.9999994039535522
+        },
+        {
+          "word": "فاسقون",
+          "start": 34.86,
+          "end": 36.32,
+          "probability": 0.9998935535550117
+        }
+      ],
+      "avg_probability": 0.8935641671948786,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057027_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 5
+        },
+        {
+          "clip_index": 1,
+          "file": "057027_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 5,
+          "word_end_index": 10
+        },
+        {
+          "clip_index": 2,
+          "file": "057027_002.wav",
+          "start": 10.0,
+          "end": 15.0,
+          "word_start_index": 10,
+          "word_end_index": 15
+        },
+        {
+          "clip_index": 3,
+          "file": "057027_003.wav",
+          "start": 15.0,
+          "end": 20.0,
+          "word_start_index": 15,
+          "word_end_index": 19
+        },
+        {
+          "clip_index": 4,
+          "file": "057027_004.wav",
+          "start": 20.0,
+          "end": 25.0,
+          "word_start_index": 19,
+          "word_end_index": 26
+        },
+        {
+          "clip_index": 5,
+          "file": "057027_005.wav",
+          "start": 25.0,
+          "end": 30.0,
+          "word_start_index": 26,
+          "word_end_index": 32
+        },
+        {
+          "clip_index": 6,
+          "file": "057027_006.wav",
+          "start": 30.0,
+          "end": 36.571,
+          "word_start_index": 30,
+          "word_end_index": 38
+        }
+      ]
+    },
+    "57:28": {
+      "surah": 57,
+      "ayah": 28,
+      "words": [
+        {
+          "word": "يا",
+          "start": 0.0,
+          "end": 0.34,
+          "probability": 0.9999498526255289
+        },
+        {
+          "word": "ايها",
+          "start": 0.34,
+          "end": 0.98,
+          "probability": 0.9999969899654388
+        },
+        {
+          "word": "الذين",
+          "start": 0.98,
+          "end": 1.7,
+          "probability": 0.999991808618818
+        },
+        {
+          "word": "امنوا",
+          "start": 1.7,
+          "end": 2.34,
+          "probability": 0.9999299546082815
+        },
+        {
+          "word": "اتقوا",
+          "start": 2.34,
+          "end": 2.8,
+          "probability": 0.9996886338506427
+        },
+        {
+          "word": "الله",
+          "start": 2.8,
+          "end": 3.32,
+          "probability": 0.9998377680778503
+        },
+        {
+          "word": "وامنوا",
+          "start": 3.32,
+          "end": 4.28,
+          "probability": 0.9998781681060791
+        },
+        {
+          "word": "برسوله",
+          "start": 4.28,
+          "end": 5.32,
+          "probability": 0.9999763607978821
+        },
+        {
+          "word": "يوتكم",
+          "start": 5.32,
+          "end": 6.18,
+          "probability": 0.999374920129776
+        },
+        {
+          "word": "كفلين",
+          "start": 6.18,
+          "end": 6.9,
+          "probability": 0.999131828546524
+        },
+        {
+          "word": "من",
+          "start": 6.9,
+          "end": 7.12,
+          "probability": 0.9999955296516418
+        },
+        {
+          "word": "رحمته",
+          "start": 7.12,
+          "end": 8.04,
+          "probability": 0.9999280333518982
+        },
+        {
+          "word": "ويجعل",
+          "start": 8.04,
+          "end": 8.84,
+          "probability": 0.9977400422096252
+        },
+        {
+          "word": "لكم",
+          "start": 8.84,
+          "end": 9.28,
+          "probability": 0.9999969402949015
+        },
+        {
+          "word": "نورا",
+          "start": 9.28,
+          "end": 10.0,
+          "probability": 0.9998921394348145
+        },
+        {
+          "word": "تمشون",
+          "start": 10.0,
+          "end": 10.82,
+          "probability": 0.9996726140379906
+        },
+        {
+          "word": "به",
+          "start": 10.82,
+          "end": 11.36,
+          "probability": 0.9999955892562866
+        },
+        {
+          "word": "ويغفر",
+          "start": 11.36,
+          "end": 12.16,
+          "probability": 0.9999558210372925
+        },
+        {
+          "word": "لكم",
+          "start": 12.16,
+          "end": 12.92,
+          "probability": 0.9999993642171224
+        },
+        {
+          "word": "والله",
+          "start": 12.92,
+          "end": 13.72,
+          "probability": 0.9999819099903107
+        },
+        {
+          "word": "غفور",
+          "start": 13.72,
+          "end": 14.42,
+          "probability": 0.9998429616292318
+        },
+        {
+          "word": "رحيم",
+          "start": 14.42,
+          "end": 15.6,
+          "probability": 0.9999575118223826
+        }
+      ],
+      "avg_probability": 0.9997597610118327,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057028_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 7
+        },
+        {
+          "clip_index": 1,
+          "file": "057028_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 7,
+          "word_end_index": 14
+        },
+        {
+          "clip_index": 2,
+          "file": "057028_002.wav",
+          "start": 10.0,
+          "end": 15.856,
+          "word_start_index": 15,
+          "word_end_index": 21
+        }
+      ]
+    },
+    "57:29": {
+      "surah": 57,
+      "ayah": 29,
+      "words": [
+        {
+          "word": "ليلا",
+          "start": 0.0,
+          "end": 0.66,
+          "probability": 0.9610881134867668
+        },
+        {
+          "word": "يعلم",
+          "start": 0.66,
+          "end": 1.3,
+          "probability": 0.9999904781579971
+        },
+        {
+          "word": "اهل",
+          "start": 1.3,
+          "end": 1.72,
+          "probability": 0.9999730587005615
+        },
+        {
+          "word": "الكتاب",
+          "start": 1.72,
+          "end": 2.48,
+          "probability": 0.9999443665146828
+        },
+        {
+          "word": "الا",
+          "start": 2.48,
+          "end": 3.04,
+          "probability": 0.9990260501702627
+        },
+        {
+          "word": "يقدرون",
+          "start": 3.04,
+          "end": 3.96,
+          "probability": 0.9999808549880982
+        },
+        {
+          "word": "علي",
+          "start": 3.96,
+          "end": 4.38,
+          "probability": 0.9999936103820801
+        },
+        {
+          "word": "شيء",
+          "start": 4.38,
+          "end": 5.1,
+          "probability": 0.9998014767964681
+        },
+        {
+          "word": "من",
+          "start": 5.1,
+          "end": 5.68,
+          "probability": 0.9999982416629791
+        },
+        {
+          "word": "فضل",
+          "start": 5.68,
+          "end": 6.16,
+          "probability": 0.9994554420312246
+        },
+        {
+          "word": "الله",
+          "start": 6.16,
+          "end": 7.12,
+          "probability": 0.9999919176101685
+        },
+        {
+          "word": "وان",
+          "start": 7.12,
+          "end": 8.0,
+          "probability": 0.9999963045120239
+        },
+        {
+          "word": "الفضل",
+          "start": 8.0,
+          "end": 8.72,
+          "probability": 0.9993847832083702
+        },
+        {
+          "word": "بيد",
+          "start": 8.72,
+          "end": 9.18,
+          "probability": 0.9998654921849569
+        },
+        {
+          "word": "الله",
+          "start": 9.18,
+          "end": 9.76,
+          "probability": 0.9999781131744385
+        },
+        {
+          "word": "يوتيه",
+          "start": 9.76,
+          "end": 10.5,
+          "probability": 0.9998690419726901
+        },
+        {
+          "word": "من",
+          "start": 10.5,
+          "end": 11.0,
+          "probability": 0.9999783635139465
+        },
+        {
+          "word": "يشاء",
+          "start": 11.0,
+          "end": 12.86,
+          "probability": 0.9999713897705078
+        },
+        {
+          "word": "والله",
+          "start": 12.86,
+          "end": 13.84,
+          "probability": 0.9999842345714569
+        },
+        {
+          "word": "ذو",
+          "start": 13.84,
+          "end": 14.08,
+          "probability": 0.9994980692863464
+        },
+        {
+          "word": "الفضل",
+          "start": 14.08,
+          "end": 14.78,
+          "probability": 0.9999365210533142
+        },
+        {
+          "word": "العظيم",
+          "start": 14.78,
+          "end": 16.68,
+          "probability": 0.9993592575192451
+        }
+      ],
+      "avg_probability": 0.9980484173303904,
+      "reliable": true,
+      "clips": [
+        {
+          "clip_index": 0,
+          "file": "057029_000.wav",
+          "start": 0.0,
+          "end": 5.0,
+          "word_start_index": 0,
+          "word_end_index": 7
+        },
+        {
+          "clip_index": 1,
+          "file": "057029_001.wav",
+          "start": 5.0,
+          "end": 10.0,
+          "word_start_index": 7,
+          "word_end_index": 15
+        },
+        {
+          "clip_index": 2,
+          "file": "057029_002.wav",
+          "start": 10.0,
+          "end": 17.189,
+          "word_start_index": 15,
+          "word_end_index": 21
+        }
+      ]
     }
   }
 }

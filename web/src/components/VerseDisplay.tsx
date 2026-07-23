@@ -9,7 +9,7 @@ interface Props {
 
 export function VerseDisplay({ verse, state, confidence }: Props) {
   const words = useMemo(() => {
-    if (!verse) return [];
+    if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
   }, [verse]);
 

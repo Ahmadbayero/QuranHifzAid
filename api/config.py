@@ -31,17 +31,29 @@ class Settings(BaseSettings):
     free_trial_seconds: int = 180
     monthly_quota_seconds: int = 36000
 
-    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://quranhifzaid.netlify.app",
+    ]
 
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, value):
         if not value:
-            return ["http://localhost:5173", "http://127.0.0.1:5173"]
+            return [
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "https://quranhifzaid.netlify.app",
+            ]
         if isinstance(value, str):
             value = value.strip()
             if not value:
-                return ["http://localhost:5173", "http://127.0.0.1:5173"]
+                return [
+                    "http://localhost:5173",
+                    "http://127.0.0.1:5173",
+                    "https://quranhifzaid.netlify.app",
+                ]
             if value.startswith("["):
                 return json.loads(value)
             return [origin.strip() for origin in value.split(",") if origin.strip()]

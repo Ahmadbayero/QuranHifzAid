@@ -9,6 +9,25 @@ interface InternetQuality {
   latencyMs: number | null;
 }
 
+type IncomingServerEvent = Partial<ServerEvent> & {
+  detail?: string;
+  payload?: Partial<ServerEvent["payload"]>;
+};
+
+function normalizeServerEvent(raw: IncomingServerEvent): ServerEvent {
+  const payload = { ...(raw.payload ?? {}) };
+  if (raw.detail !== undefined && payload.detail === undefined) {
+    payload.detail = raw.detail;
+  }
+  return {
+    type: (raw.type ?? "error") as ServerEvent["type"],
+    epoch: raw.epoch ?? 0,
+    sequence: raw.sequence ?? 0,
+    state: (raw.state ?? "idle") as SessionState,
+    payload: payload as ServerEvent["payload"],
+  };
+}
+
 const QUIET_FRAME_RMS = 0.06;
 const NOISY_BACKGROUND_RMS = 0.018;
 const INTERNET_POOR_LATENCY_MS = 450;
@@ -66,7 +85,7 @@ export function useWebSocket(onEvent: (event: ServerEvent) => void, token: strin
             ? await e.data.text()
             : String(e.data);
       try {
-        const event = JSON.parse(data) as ServerEvent;
+        const event = normalizeServerEvent(JSON.parse(data) as IncomingServerEvent);
         console.info("WebSocket server event:", event);
         if (event.epoch !== undefined) setEpoch(event.epoch);
         onEventRef.current(event);
