@@ -145,7 +145,7 @@ class InferenceSession:
                 redetected, handled = self._attempt_redetect_from_final(normalized)
                 if handled:
                     return redetected
-            if not self.tracker.locked:
+            if not self.tracker.locked and self.state != SessionState.VERIFYING:
                 if self.state != SessionState.DETECTING:
                     self.state = SessionState.DETECTING
                     return [self._event(MessageType.STATE, {"detail": "detecting"})]

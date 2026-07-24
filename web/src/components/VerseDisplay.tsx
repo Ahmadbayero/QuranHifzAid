@@ -36,10 +36,10 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
       )}
 
       <div
-        className="w-full max-w-3xl text-right text-2xl sm:text-3xl md:text-4xl leading-loose font-medium break-words whitespace-normal"
+        className="w-full max-w-3xl text-right text-2xl sm:text-3xl md:text-4xl leading-loose break-words whitespace-normal"
         dir="rtl"
         lang="ar"
-        style={{ fontFamily: "'Noto Naskh Arabic', 'Amiri', serif", overflowWrap: "anywhere" }}
+        style={{ fontFamily: "'Amiri Quran', 'Amiri', serif", overflowWrap: "anywhere" }}
       >
         {words.length > 0 ? (
           words.map((word, i) => {
@@ -47,8 +47,8 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
             if (i < currentWord) className = "text-emerald-700";
             else if (i === currentWord) className = "text-amber-600 font-bold";
             return (
-              <span key={i} className={`${className} mx-0.5`}>
-                {word}
+              <span key={i} className={className}>
+                {word}{i < words.length - 1 ? "\u00A0" : ""}
               </span>
             );
           })
@@ -86,7 +86,7 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
           </p>
           <p
             className="text-right text-xl sm:text-2xl leading-loose text-stone-400"
-            style={{ fontFamily: "'Noto Naskh Arabic', 'Amiri', serif" }}
+            style={{ fontFamily: "'Amiri Quran', 'Amiri', serif" }}
           >
             {verse.next_verse.text}
           </p>
