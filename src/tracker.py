@@ -22,6 +22,7 @@ class EventType(Enum):
     REPETITION = auto()
     HESITATION = auto()
     LOST = auto()
+    VERIFIED = auto()
 
 
 @dataclass
@@ -39,9 +40,9 @@ class Tracker:
 
     MIN_LOCK_WORDS = 1
     MAX_BUFFER = 14
-    SKIP_LOOKAHEAD = 5
-    REPEAT_LOOKBEHIND = 4
-    MISTAKE_CONFIRM = 2
+    SKIP_LOOKAHEAD = 2
+    REPEAT_LOOKBEHIND = 8
+    MISTAKE_CONFIRM = 1
     LOST_AFTER = 6
     LOCK_SCORE = 0.72
     LOCK_MARGIN = 0.02
@@ -57,6 +58,8 @@ class Tracker:
         self._unmatched_streak = 0
         self._last_correction_pos = -1
         self._skip_rewind_pos = -1
+        self._verifying = False
+        self._verify_target_pos = -1
 
     # ---------------------------------------------------------------- public
     def feed_words(self, words: list[str]) -> list[Event]:
@@ -65,7 +68,9 @@ class Tracker:
             if self.locked:
                 word_events = self._track(w)
                 events.extend(word_events)
-                if any(e.type in (EventType.SKIP, EventType.MISTAKE) for e in word_events):
+                if not self._verifying and any(e.type in (EventType.SKIP, EventType.MISTAKE) for e in word_events):
+                    break
+                if self._verifying and any(e.type == EventType.VERIFIED for e in word_events):
                     break
             else:
                 ev = self._detect(w)
@@ -93,6 +98,8 @@ class Tracker:
         self._unmatched_streak = 0
         self._last_correction_pos = -1
         self._skip_rewind_pos = -1
+        self._verifying = False
+        self._verify_target_pos = -1
 
     def correction_completed(self) -> None:
         self._pending_bad.clear()
@@ -100,6 +107,24 @@ class Tracker:
         if self._skip_rewind_pos >= 0:
             self.pos = self._skip_rewind_pos
             self._skip_rewind_pos = -1
+
+    def start_verifying(self, start_pos: int, target_pos: int) -> None:
+        """Set up tracker for correction verification.
+
+        *start_pos* is where to begin tracking (e.g. previous ayah start).
+        *target_pos* is the flat index just past the mistake word — once the
+        tracker reaches this position the correction is verified.
+        """
+        self.locked = True
+        self.pos = start_pos
+        self.confidence = 0.5
+        self._detect_buf.clear()
+        self._pending_bad.clear()
+        self._unmatched_streak = 0
+        self._last_correction_pos = -1
+        self._skip_rewind_pos = -1
+        self._verifying = True
+        self._verify_target_pos = target_pos
 
     # --------------------------------------------------------------- detect
     def _detect(self, word: str) -> Event | None:
@@ -150,6 +175,9 @@ class Tracker:
             self.pos += 1
             self.confidence = min(1.0, self.confidence + 0.02)
             events.append(Event(EventType.ADVANCED, self.pos, confidence=self.confidence))
+            if self._verifying and self.pos > self._verify_target_pos:
+                self._verifying = False
+                events.append(Event(EventType.VERIFIED, self.pos, detail="correction verified", confidence=self.confidence))
             return events
 
         repeat_start = max(0, self.pos - self.REPEAT_LOOKBEHIND)
@@ -191,6 +219,11 @@ class Tracker:
                 )
                 return events
 
+        if self._verifying:
+            self._pending_bad.append(word)
+            self._unmatched_streak += 1
+            self.confidence = max(0.0, self.confidence - 0.02)
+            return events
         self._pending_bad.append(word)
         self._unmatched_streak += 1
         self.confidence = max(0.0, self.confidence - 0.04)
@@ -217,6 +250,11 @@ class Tracker:
                     confidence=self.confidence,
                 )
             )
+        if self._verifying and self._unmatched_streak >= self.LOST_AFTER:
+            self._pending_bad.clear()
+            self._unmatched_streak = 0
+            self.confidence = max(0.0, self.confidence - 0.05)
+            return events
         if self._unmatched_streak >= self.LOST_AFTER:
             lost_at = self.pos
             recent = list(self._pending_bad[-self.MAX_BUFFER :])

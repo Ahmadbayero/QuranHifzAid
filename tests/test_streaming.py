@@ -57,12 +57,15 @@ def test_mismatch_does_not_enter_correction_or_block_asr():
 
     assert session.accept_hypothesis(2, "الحمد لله", final=True) == []
     resumed = session.correction_ended(2)
-    assert session.state == SessionState.LOCKED
+    assert session.state == SessionState.VERIFYING
     assert resumed[0].epoch == 3
 
-    expected = index.word_at(session.tracker.pos)
-    events = session.accept_hypothesis(3, expected, final=True)
-    assert any(event.type == MessageType.POSITION for event in events)
+    # User recites the correction correctly — feed words from ayah start past mistake
+    correction_pos = session.correction_position
+    ayah_start = index.ayah_start_flat_idx(correction_pos)
+    verify_words = index.expected_words(ayah_start, correction_pos - ayah_start + 2)
+    events = session.accept_hypothesis(3, " ".join(verify_words), final=True)
+    assert any(event.type == MessageType.CORRECTION_VERIFIED for event in events)
     assert session.state == SessionState.LOCKED
 
 
@@ -114,8 +117,16 @@ def test_skip_across_ayah_triggers_correction():
     assert session.accept_hypothesis(5, "اقرا", final=True) == []
 
     resumed = session.correction_ended(5)
-    assert session.state == SessionState.LOCKED
+    assert session.state == SessionState.VERIFYING
     assert resumed[0].epoch == 6
+
+    # User recites the correction correctly
+    correction_pos = session.correction_position
+    ayah_start = index.ayah_start_flat_idx(correction_pos)
+    verify_words = index.expected_words(ayah_start, correction_pos - ayah_start + 2)
+    events = session.accept_hypothesis(6, " ".join(verify_words), final=True)
+    assert any(event.type == MessageType.CORRECTION_VERIFIED for event in events)
+    assert session.state == SessionState.LOCKED
 
 
 def test_correction_completion_rotates_epoch():
@@ -123,7 +134,8 @@ def test_correction_completion_rotates_epoch():
     session = InferenceSession(index)
     session.start(7)
     session.state = SessionState.CORRECTING
+    session.correction_position = 5
     events = session.correction_ended(7)
     assert session.epoch == 8
-    assert session.state == SessionState.LOCKED
+    assert session.state == SessionState.VERIFYING
     assert events[0].epoch == 8

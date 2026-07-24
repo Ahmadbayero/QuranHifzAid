@@ -128,6 +128,13 @@ export default function App() {
         setIssueVerse(event.payload);
         playCorrectionAudio(event);
         break;
+      case "correction_verified":
+        setState(event.state);
+        setVerse(event.payload);
+        setIssueVerse(null);
+        setConfidence(event.payload.confidence ?? 0);
+        setSessionNotice(null);
+        break;
       case "error":
         console.error("Server error:", event.payload.detail);
         if (event.payload.detail === "session_jump_blocked") {

@@ -4,6 +4,7 @@ export type SessionState =
   | "detecting"
   | "locked"
   | "correcting"
+  | "verifying"
   | "lost";
 
 export type MessageType =
@@ -16,6 +17,7 @@ export type MessageType =
   | "repetition"
   | "hesitation"
   | "correction"
+  | "correction_verified"
   | "error"
   | "pause_audio";
 

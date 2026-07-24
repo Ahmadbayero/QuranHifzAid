@@ -9,6 +9,7 @@ class SessionState(StrEnum):
     DETECTING = "detecting"
     LOCKED = "locked"
     CORRECTING = "correcting"
+    VERIFYING = "verifying"
     LOST = "lost"
 
 
@@ -22,6 +23,7 @@ class MessageType(StrEnum):
     REPETITION = "repetition"
     HESITATION = "hesitation"
     CORRECTION = "correction"
+    CORRECTION_VERIFIED = "correction_verified"
     ERROR = "error"
 
 

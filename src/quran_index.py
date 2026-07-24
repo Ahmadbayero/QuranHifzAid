@@ -117,6 +117,26 @@ class QuranIndex:
     def expected_words(self, flat_idx: int, n: int) -> list[str]:
         return self.flat_words[flat_idx : flat_idx + n]
 
+    def ayah_start_flat_idx(self, flat_idx: int) -> int:
+        """Return the flat index of the first word in the ayah containing *flat_idx*."""
+        pos = self.flat_pos[flat_idx]
+        return flat_idx - pos.word_idx
+
+    def ayah_end_flat_idx(self, flat_idx: int) -> int:
+        """Return the flat index just past the last word in the ayah containing *flat_idx*."""
+        pos = self.flat_pos[flat_idx]
+        verse_idx = pos.verse_idx
+        if verse_idx + 1 < len(self.verses):
+            return self.ayah_start_flat_idx_for_verse(verse_idx + 1)
+        return len(self.flat_words)
+
+    def ayah_start_flat_idx_for_verse(self, verse_idx: int) -> int:
+        """Return the flat index of the first word in verse *verse_idx*."""
+        for i, p in enumerate(self.flat_pos):
+            if p.verse_idx == verse_idx:
+                return i
+        return 0
+
     def verse_payload(self, flat_idx: int) -> dict:
         bounded = min(max(flat_idx, 0), len(self.flat_words) - 1)
         position = self.position(bounded)
