@@ -72,3 +72,46 @@ def test_ambiguous_phrase_defers_lock(index):
     t = Tracker(index)
     events = t.feed_words(index.verses[0]["norm"].split())
     assert not any(e.type == EventType.LOCKED for e in events) or t.locked
+
+
+def test_repetition_allowed_twice_corrected_on_third(index):
+    """Original recitation = pass 1, first replay = pass 2 (allowed),
+    second replay = pass 3 (triggers MISTAKE)."""
+    t = Tracker(index)
+    w = fatiha_words(index)
+    t.feed_words(w[:10])
+    assert t.locked
+    pos_after_first = t.pos
+
+    # First replay: repeat words from lookbehind, then advance past current pos
+    replay_words = w[max(0, pos_after_first - t.REPEAT_LOOKBEHIND):pos_after_first]
+    events = t.feed_words(replay_words)
+    assert any(e.type == EventType.REPETITION for e in events)
+    # Now say the expected word to complete the first replay pass
+    events = t.feed_words([w[pos_after_first]])
+    assert any(e.type == EventType.ADVANCED for e in events)
+    assert t._repeat_passes == 1
+
+    # Second replay: repeat again, then advance → should trigger MISTAKE
+    replay_words2 = w[max(0, t.pos - t.REPEAT_LOOKBEHIND):t.pos]
+    t.feed_words(replay_words2)
+    events = t.feed_words([w[t.pos]])
+    assert any(e.type == EventType.MISTAKE for e in events)
+
+
+def test_repetition_counter_resets_on_normal_advance(index):
+    """If user advances normally without repetition, the counter resets."""
+    t = Tracker(index)
+    w = fatiha_words(index)
+    t.feed_words(w[:10])
+    assert t.locked
+
+    # One replay pass
+    replay_words = w[max(0, t.pos - t.REPEAT_LOOKBEHIND):t.pos]
+    t.feed_words(replay_words)
+    t.feed_words([w[t.pos]])
+    assert t._repeat_passes == 1
+
+    # Normal advance (no repetition) should reset counter
+    t.feed_words([w[t.pos]])
+    assert t._repeat_passes == 0

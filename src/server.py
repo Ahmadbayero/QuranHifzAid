@@ -222,7 +222,7 @@ async def websocket_endpoint(
         next_job = None
         try:
             async with transcribe_lock:
-                if session.epoch != job.epoch or session.state == SessionState.IDLE:
+                if session.epoch != job.epoch or session.state in {SessionState.IDLE, SessionState.CORRECTING}:
                     return
                 text = await _transcribe(job.audio)
                 logger.debug("transcribed: %r (final=%s)", text, job.final)
@@ -233,7 +233,7 @@ async def websocket_endpoint(
             if queued_job is not None:
                 candidate = queued_job
                 queued_job = None
-                if session.epoch == candidate.epoch and session.state != SessionState.IDLE:
+                if session.epoch == candidate.epoch and session.state not in {SessionState.IDLE, SessionState.CORRECTING}:
                     next_job = candidate
             pending_job = None
             if next_job is not None:
@@ -286,6 +286,8 @@ async def websocket_endpoint(
                     events = session.stop()
                     await send_events(events)
                 elif control.action == "correction_ended":
+                    queued_job = None
+                    audio_buffer.reset()
                     events = session.correction_ended(control.epoch)
                     await send_events(events)
                 elif control.action == "reset":

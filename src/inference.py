@@ -138,20 +138,18 @@ class InferenceSession:
             return []
         normalized = normalize_words(text)
         stable = self.stabilizer.update(normalized, final=final)
+        if final:
+            self.stabilizer.reset()
         if not stable:
-            if final and self.state == SessionState.VERIFYING:
-                return self._handle_verifying_final(normalized)
             if final:
                 redetected, handled = self._attempt_redetect_from_final(normalized)
                 if handled:
                     return redetected
-            if not self.tracker.locked and self.state != SessionState.VERIFYING:
+            if not self.tracker.locked:
                 if self.state != SessionState.DETECTING:
                     self.state = SessionState.DETECTING
                     return [self._event(MessageType.STATE, {"detail": "detecting"})]
             return []
-        if self.state == SessionState.VERIFYING:
-            return self._handle_verifying(stable, final=final)
         events = self._translate(self.tracker.feed_words(stable))
         has_correction = any(event.type == MessageType.CORRECTION for event in events)
         if final and not any(event.type == MessageType.POSITION for event in events):
@@ -178,12 +176,10 @@ class InferenceSession:
     def correction_ended(self, epoch: int) -> list[SessionEvent]:
         if epoch != self.epoch or self.state != SessionState.CORRECTING:
             return []
-        self.epoch += 1
         self.stabilizer.reset()
         self.tracker.correction_completed()
-        self.state = SessionState.VERIFYING
-        self._enter_verifying()
-        return [self._event(MessageType.STATE, {"detail": "verifying"})]
+        self.state = SessionState.LOCKED if self.tracker.locked else SessionState.LISTENING
+        return [self._event(MessageType.STATE, {"detail": "tracking"})]
 
     def _translate(self, events: list[Event]) -> list[SessionEvent]:
         result: list[SessionEvent] = []
@@ -222,11 +218,6 @@ class InferenceSession:
                 break
             elif event.type == EventType.REPETITION:
                 continue
-            elif event.type == EventType.VERIFIED:
-                self.state = SessionState.LOCKED
-                self.correction_position = None
-                self._remember_position(event.flat_idx)
-                result.append(self._tracker_event(MessageType.CORRECTION_VERIFIED, event))
             elif event.type == EventType.LOST:
                 self.state = SessionState.LOST
                 self._remember_position(event.flat_idx)
@@ -262,59 +253,6 @@ class InferenceSession:
         forward_window = max(self.REDETECT_FORWARD_WORDS, word_count * 18)
         upper_bound = min(len(self.index) - 1, self.furthest_position + forward_window)
         return lower_bound <= candidate_pos <= upper_bound
-
-    def _enter_verifying(self) -> None:
-        """Set up the session for correction verification.
-
-        The user may start from the previous ayah, the start of the corrected
-        ayah, or any random word within it — as long as they reach and correctly
-        recite past the mistake word.
-
-        The tracker is NOT locked yet — it will be located on the first
-        hypothesis via :meth:`_handle_verifying`.
-        """
-        if self.correction_position is None:
-            return
-        # Reset tracker so _handle_verifying can locate the user
-        self.tracker.reset()
-
-    def _handle_verifying(self, words: list[str], final: bool = False) -> list[SessionEvent]:
-        """Handle ASR hypotheses during VERIFYING state.
-
-        If the tracker is already verifying, just feed words.
-        If not yet located, try to find where the user is within the allowed
-        window (previous ayah start → corrected ayah end), then start
-        verifying from that position.
-        """
-        if self.tracker._verifying:
-            events = self._translate(self.tracker.feed_words(words))
-            return events
-        # Not yet located — try to find the user within the allowed window
-        if not words:
-            return []
-        ranked = self.index.rank(words, max_candidates=5)
-        if not ranked:
-            return []
-        correction_pos = self.correction_position or 0
-        ayah_start = self.index.ayah_start_flat_idx(correction_pos)
-        verse_idx = self.index.flat_pos[ayah_start].verse_idx
-        window_start = self.index.ayah_start_flat_idx_for_verse(verse_idx - 1) if verse_idx > 0 else ayah_start
-        ayah_end = self.index.ayah_end_flat_idx(correction_pos)
-        target_pos = correction_pos + 1
-        for candidate in ranked:
-            if window_start <= candidate.flat_idx <= ayah_end:
-                start_pos = candidate.flat_idx + len(words)
-                self.tracker.start_verifying(start_pos, target_pos)
-                if start_pos > target_pos:
-                    self.tracker._verifying = False
-                    verified_event = Event(EventType.VERIFIED, start_pos, detail="correction verified", confidence=self.tracker.confidence)
-                    return self._translate([verified_event])
-                return []
-        return []
-
-    def _handle_verifying_final(self, words: list[str]) -> list[SessionEvent]:
-        """Handle final ASR during VERIFYING when stabilizer has no stable words."""
-        return self._handle_verifying(words, final=True)
 
     def _attempt_redetect_from_final(self, words: list[str], min_confidence: float = 0.0) -> tuple[list[SessionEvent], bool]:
         if len(words) < Tracker.MIN_LOCK_WORDS:

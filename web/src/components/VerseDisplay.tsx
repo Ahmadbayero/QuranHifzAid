@@ -21,7 +21,6 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
     detecting: "text-amber-600",
     locked: "text-emerald-600",
     correcting: "text-red-500",
-    verifying: "text-amber-600",
     lost: "text-orange-500",
   };
 
@@ -100,7 +99,6 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
           {state === "detecting" && "يبحث عن الموضع..."}
           {state === "locked" && "متتبع"}
           {state === "correcting" && "تصحيح التلاوة..."}
-          {state === "verifying" && "تحقق من التصحيح..."}
           {state === "lost" && "فقد التتبع - يعيد البحث"}
         </span>
         {confidence > 0 && state === "locked" && (

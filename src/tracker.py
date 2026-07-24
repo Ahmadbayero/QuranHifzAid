@@ -22,7 +22,6 @@ class EventType(Enum):
     REPETITION = auto()
     HESITATION = auto()
     LOST = auto()
-    VERIFIED = auto()
 
 
 @dataclass
@@ -58,8 +57,8 @@ class Tracker:
         self._unmatched_streak = 0
         self._last_correction_pos = -1
         self._skip_rewind_pos = -1
-        self._verifying = False
-        self._verify_target_pos = -1
+        self._repeat_passes = 0
+        self._in_repetition = False
 
     # ---------------------------------------------------------------- public
     def feed_words(self, words: list[str]) -> list[Event]:
@@ -68,9 +67,7 @@ class Tracker:
             if self.locked:
                 word_events = self._track(w)
                 events.extend(word_events)
-                if not self._verifying and any(e.type in (EventType.SKIP, EventType.MISTAKE) for e in word_events):
-                    break
-                if self._verifying and any(e.type == EventType.VERIFIED for e in word_events):
+                if any(e.type in (EventType.SKIP, EventType.MISTAKE) for e in word_events):
                     break
             else:
                 ev = self._detect(w)
@@ -98,33 +95,17 @@ class Tracker:
         self._unmatched_streak = 0
         self._last_correction_pos = -1
         self._skip_rewind_pos = -1
-        self._verifying = False
-        self._verify_target_pos = -1
+        self._repeat_passes = 0
+        self._in_repetition = False
 
     def correction_completed(self) -> None:
         self._pending_bad.clear()
         self._unmatched_streak = 0
+        self._repeat_passes = 0
+        self._in_repetition = False
         if self._skip_rewind_pos >= 0:
             self.pos = self._skip_rewind_pos
             self._skip_rewind_pos = -1
-
-    def start_verifying(self, start_pos: int, target_pos: int) -> None:
-        """Set up tracker for correction verification.
-
-        *start_pos* is where to begin tracking (e.g. previous ayah start).
-        *target_pos* is the flat index just past the mistake word — once the
-        tracker reaches this position the correction is verified.
-        """
-        self.locked = True
-        self.pos = start_pos
-        self.confidence = 0.5
-        self._detect_buf.clear()
-        self._pending_bad.clear()
-        self._unmatched_streak = 0
-        self._last_correction_pos = -1
-        self._skip_rewind_pos = -1
-        self._verifying = True
-        self._verify_target_pos = target_pos
 
     # --------------------------------------------------------------- detect
     def _detect(self, word: str) -> Event | None:
@@ -172,12 +153,25 @@ class Tracker:
             self._pending_bad.clear()
             self._unmatched_streak = 0
             self._last_correction_pos = -1
+            if self._in_repetition:
+                self._repeat_passes += 1
+                self._in_repetition = False
+                if self._repeat_passes >= 2:
+                    self._repeat_passes = 0
+                    events.append(Event(
+                        EventType.MISTAKE,
+                        self.pos,
+                        detail=f"third repetition at {self.index.location_str(self.pos)}",
+                        expected=self.index.expected_words(self.pos, 3),
+                        heard=[word],
+                        confidence=self.confidence,
+                    ))
+                    return events
+            else:
+                self._repeat_passes = 0
             self.pos += 1
             self.confidence = min(1.0, self.confidence + 0.02)
             events.append(Event(EventType.ADVANCED, self.pos, confidence=self.confidence))
-            if self._verifying and self.pos > self._verify_target_pos:
-                self._verifying = False
-                events.append(Event(EventType.VERIFIED, self.pos, detail="correction verified", confidence=self.confidence))
             return events
 
         repeat_start = max(0, self.pos - self.REPEAT_LOOKBEHIND)
@@ -185,6 +179,7 @@ class Tracker:
         if any(word_similar(word, prior) for prior in repeated):
             self._pending_bad.clear()
             self._unmatched_streak = 0
+            self._in_repetition = True
             events.append(
                 Event(
                     EventType.REPETITION,
@@ -219,11 +214,6 @@ class Tracker:
                 )
                 return events
 
-        if self._verifying:
-            self._pending_bad.append(word)
-            self._unmatched_streak += 1
-            self.confidence = max(0.0, self.confidence - 0.02)
-            return events
         self._pending_bad.append(word)
         self._unmatched_streak += 1
         self.confidence = max(0.0, self.confidence - 0.04)
@@ -250,11 +240,6 @@ class Tracker:
                     confidence=self.confidence,
                 )
             )
-        if self._verifying and self._unmatched_streak >= self.LOST_AFTER:
-            self._pending_bad.clear()
-            self._unmatched_streak = 0
-            self.confidence = max(0.0, self.confidence - 0.05)
-            return events
         if self._unmatched_streak >= self.LOST_AFTER:
             lost_at = self.pos
             recent = list(self._pending_bad[-self.MAX_BUFFER :])

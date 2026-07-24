@@ -57,15 +57,15 @@ def test_mismatch_does_not_enter_correction_or_block_asr():
 
     assert session.accept_hypothesis(2, "الحمد لله", final=True) == []
     resumed = session.correction_ended(2)
-    assert session.state == SessionState.VERIFYING
-    assert resumed[0].epoch == 3
+    assert session.state == SessionState.LOCKED
+    assert resumed[0].epoch == 2
 
-    # User recites the correction correctly — feed words from ayah start past mistake
+    # After correction, tracking resumes at the mistake position.
+    # Feeding the correct word should advance normally.
     correction_pos = session.correction_position
-    ayah_start = index.ayah_start_flat_idx(correction_pos)
-    verify_words = index.expected_words(ayah_start, correction_pos - ayah_start + 2)
-    events = session.accept_hypothesis(3, " ".join(verify_words), final=True)
-    assert any(event.type == MessageType.CORRECTION_VERIFIED for event in events)
+    correct_word = index.word_at(correction_pos)
+    events = session.accept_hypothesis(2, correct_word, final=True)
+    assert any(event.type == MessageType.POSITION for event in events)
     assert session.state == SessionState.LOCKED
 
 
@@ -117,25 +117,68 @@ def test_skip_across_ayah_triggers_correction():
     assert session.accept_hypothesis(5, "اقرا", final=True) == []
 
     resumed = session.correction_ended(5)
-    assert session.state == SessionState.VERIFYING
-    assert resumed[0].epoch == 6
+    assert session.state == SessionState.LOCKED
+    assert resumed[0].epoch == 5
 
-    # User recites the correction correctly
+    # After correction, tracking resumes at the skip position.
     correction_pos = session.correction_position
-    ayah_start = index.ayah_start_flat_idx(correction_pos)
-    verify_words = index.expected_words(ayah_start, correction_pos - ayah_start + 2)
-    events = session.accept_hypothesis(6, " ".join(verify_words), final=True)
-    assert any(event.type == MessageType.CORRECTION_VERIFIED for event in events)
+    correct_word = index.word_at(correction_pos)
+    events = session.accept_hypothesis(5, correct_word, final=True)
+    assert any(event.type == MessageType.POSITION for event in events)
     assert session.state == SessionState.LOCKED
 
 
-def test_correction_completion_rotates_epoch():
+def test_correction_ended_resumes_tracking_without_epoch_rotation():
     index = QuranIndex()
     session = InferenceSession(index)
     session.start(7)
     session.state = SessionState.CORRECTING
     session.correction_position = 5
     events = session.correction_ended(7)
-    assert session.epoch == 8
-    assert session.state == SessionState.VERIFYING
-    assert events[0].epoch == 8
+    assert session.epoch == 7
+    assert session.state in (SessionState.LOCKED, SessionState.LISTENING)
+    assert events[0].epoch == 7
+
+
+def test_stabilizer_resets_after_final_utterance():
+    """After a final ASR job, the stabilizer resets so the next utterance
+    starts fresh — this allows backtracking without dedup issues."""
+    index = QuranIndex()
+    session = InferenceSession(index)
+    session.start(1)
+    words = []
+    for verse in index.verses[:3]:
+        words.extend(verse["norm"].split())
+    session.accept_hypothesis(1, " ".join(words), final=True)
+    assert session.state == SessionState.LOCKED
+    # Stabilizer should be reset after final job
+    assert len(session.stabilizer.committed) == 0
+
+    # Next utterance: saying the word at the current tracker position
+    # should produce a POSITION event (stabilizer is fresh, no dedup issues)
+    current_pos = session.tracker.pos
+    correct_word = index.word_at(current_pos)
+    events = session.accept_hypothesis(1, correct_word, final=True)
+    assert any(e.type == MessageType.POSITION for e in events)
+
+
+def test_correction_ended_discards_stale_audio():
+    """correction_ended should not rotate epoch — stale jobs from during
+    correction are skipped by run_transcription, not by epoch mismatch."""
+    index = QuranIndex()
+    session = InferenceSession(index)
+    session.start(2)
+    words = []
+    for verse in index.verses[:3]:
+        words.extend(verse["norm"].split())
+    session.accept_hypothesis(2, " ".join(words), final=True)
+    events = session.accept_hypothesis(2, "قطار سياره", final=True)
+    assert session.state == SessionState.CORRECTING
+
+    # Audio during CORRECTING state should be ignored
+    assert session.accept_hypothesis(2, "الحمد لله", final=True) == []
+
+    # correction_ended resumes tracking at same epoch
+    resumed = session.correction_ended(2)
+    assert session.epoch == 2
+    assert session.state == SessionState.LOCKED

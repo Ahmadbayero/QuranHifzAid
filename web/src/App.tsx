@@ -11,7 +11,7 @@ import { getMe, requestInferenceSession, type Entitlement } from "./lib/api";
 import type { ServerEvent, VersePayload } from "./types";
 
 function recordingStateEnabled(state: string) {
-  return state !== "idle" && state !== "correcting";
+  return state !== "idle";
 }
 
 const INFERENCE_API_BASE = import.meta.env.VITE_API_BASE ?? window.location.origin;
@@ -127,13 +127,6 @@ export default function App() {
         setVerse(event.payload);
         setIssueVerse(event.payload);
         playCorrectionAudio(event);
-        break;
-      case "correction_verified":
-        setState(event.state);
-        setVerse(event.payload);
-        setIssueVerse(null);
-        setConfidence(event.payload.confidence ?? 0);
-        setSessionNotice(null);
         break;
       case "error":
         console.error("Server error:", event.payload.detail);
