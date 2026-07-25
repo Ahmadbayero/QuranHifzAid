@@ -118,13 +118,21 @@ class InferenceSession:
         self.last_position: int | None = None
         self.furthest_position: int | None = None
 
-    def start(self, epoch: int) -> list[SessionEvent]:
+    def start(self, epoch: int, resume_position: int | None = None) -> list[SessionEvent]:
         self.epoch = epoch
         self.sequence = 0
         self.state = SessionState.LISTENING
-        self.tracker.reset()
         self.stabilizer.reset()
         self.correction_position = None
+        if resume_position is not None and 0 <= resume_position < len(self.index):
+            self.tracker.reset()
+            self.tracker.pos = resume_position
+            self.tracker.locked = True
+            self.tracker.confidence = 0.5
+            self.last_position = resume_position
+            self.furthest_position = resume_position
+            return [self._event(MessageType.STATE, {"detail": "listening"})]
+        self.tracker.reset()
         self.last_position = None
         self.furthest_position = None
         return [self._event(MessageType.STATE, {"detail": "listening"})]

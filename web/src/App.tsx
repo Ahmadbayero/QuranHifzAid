@@ -34,8 +34,10 @@ export default function App() {
   const [fetchingToken, setFetchingToken] = useState(false);
   const [pendingStart, setPendingStart] = useState(false);
   const lastEpochRef = useRef(0);
+  const lastFlatIndexRef = useRef<number | null>(null);
+  const isReconnectRef = useRef(false);
   const correctionAudioRef = useRef<HTMLAudioElement | null>(null);
-  const sendControlRef = useRef<(action: string, ep?: number) => void>(() => {});
+  const sendControlRef = useRef<(action: string, ep?: number, resumePosition?: number) => void>(() => {});
   const sessionChecksEnabled = fetchingToken || pendingStart || state !== "idle";
   const internetQuality = useInternetQuality(INFERENCE_API_BASE, sessionChecksEnabled);
 
@@ -110,6 +112,7 @@ export default function App() {
         setState(event.state);
         setVerse(event.payload);
         setConfidence(event.payload.confidence ?? 0);
+        lastFlatIndexRef.current = event.payload.flat_index;
         setSessionNotice(null);
         if (event.state === "locked") {
           setIssueVerse(null);
@@ -121,6 +124,7 @@ export default function App() {
         setVerse(event.payload);
         setIssueVerse(event.payload);
         setConfidence(event.payload.confidence ?? 0);
+        lastFlatIndexRef.current = event.payload.flat_index;
         break;
       case "correction":
         setState(event.state);
@@ -151,10 +155,14 @@ export default function App() {
     if (!pendingStart || status !== "connected") {
       return;
     }
-    setVerse(null);
+    const resumePos = isReconnectRef.current ? (lastFlatIndexRef.current ?? undefined) : undefined;
+    isReconnectRef.current = false;
+    if (resumePos === undefined) {
+      setVerse(null);
+    }
     setState("listening");
     setSessionNotice(null);
-    sendControl("start");
+    sendControl("start", undefined, resumePos);
     if (!recording) {
       start();
     }
@@ -164,6 +172,7 @@ export default function App() {
   useEffect(() => {
     if (status !== "connected" && recording) {
       setPendingStart(true);
+      isReconnectRef.current = true;
       lastEpochRef.current = 0;
     }
   }, [status, recording]);
@@ -194,6 +203,8 @@ export default function App() {
       stop();
       sendControl("stop");
       lastEpochRef.current = 0;
+      lastFlatIndexRef.current = null;
+      isReconnectRef.current = false;
       setVerse(null);
       setIssueVerse(null);
       setConfidence(0);
@@ -206,6 +217,8 @@ export default function App() {
       const token = await ensureInferenceToken();
       if (!token && !inferenceToken) return;
       lastEpochRef.current = 0;
+      lastFlatIndexRef.current = null;
+      isReconnectRef.current = false;
       setVerse(null);
       setIssueVerse(null);
       setConfidence(0);

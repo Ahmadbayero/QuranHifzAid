@@ -272,8 +272,8 @@ async def websocket_endpoint(
                     epoch += 1
                     audio_buffer.reset()
                     queued_job = None
-                    events = session.start(epoch)
-                    logger.info("session started, epoch=%d", epoch)
+                    events = session.start(epoch, resume_position=control.resume_position)
+                    logger.info("session started, epoch=%d resume_pos=%s", epoch, control.resume_position)
                     listening_start = time.monotonic()
                     await send_events(events)
                 elif control.action == "stop":

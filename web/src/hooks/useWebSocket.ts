@@ -120,10 +120,14 @@ export function useWebSocket(onEvent: (event: ServerEvent) => void, token: strin
   }, [connect, token]);
 
   const sendControl = useCallback(
-    (action: string, ep?: number) => {
+    (action: string, ep?: number, resumePosition?: number) => {
       const ws = wsRef.current;
       if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ action, epoch: ep ?? epoch, sample_rate: 16000 }));
+        const msg: Record<string, unknown> = { action, epoch: ep ?? epoch, sample_rate: 16000 };
+        if (resumePosition !== undefined) {
+          msg.resume_position = resumePosition;
+        }
+        ws.send(JSON.stringify(msg));
       }
     },
     [epoch],

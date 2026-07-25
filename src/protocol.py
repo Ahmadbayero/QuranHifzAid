@@ -45,6 +45,7 @@ class ClientControl:
     action: str
     epoch: int
     sample_rate: int = 16000
+    resume_position: int | None = None
 
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> "ClientControl":
@@ -55,4 +56,7 @@ class ClientControl:
         sample_rate = int(value.get("sample_rate", 16000))
         if sample_rate != 16000:
             raise ValueError("audio must be mono PCM16 at 16000 Hz")
-        return cls(action=action, epoch=epoch, sample_rate=sample_rate)
+        resume_position = value.get("resume_position")
+        if resume_position is not None:
+            resume_position = int(resume_position)
+        return cls(action=action, epoch=epoch, sample_rate=sample_rate, resume_position=resume_position)
