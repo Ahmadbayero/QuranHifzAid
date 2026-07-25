@@ -78,15 +78,19 @@ def verify_token(token: str) -> dict | None:
 
 
 async def report_usage(user_id: str, session_id: str, seconds: int) -> None:
-    if not APP_API_AUTH_TOKEN or seconds <= 0:
+    if not APP_API_AUTH_TOKEN:
+        logger.warning("Skipping usage report: APP_API_AUTH_TOKEN is not set (session=%s seconds=%d)", session_id, seconds)
+        return
+    if seconds <= 0:
         return
     try:
         async with httpx.AsyncClient(timeout=10) as client:
-            await client.post(
+            resp = await client.post(
                 f"{APP_API_URL}/api/inference/usage",
                 json={"session_id": session_id, "seconds": seconds},
                 headers={"Authorization": f"Bearer {APP_API_AUTH_TOKEN}"},
             )
+            logger.info("Usage reported: session=%s seconds=%d status=%d", session_id, seconds, resp.status_code)
     except Exception as exc:
         logger.warning("Failed to report usage: %s", exc)
 
@@ -225,6 +229,8 @@ async def websocket_endpoint(
                 if session.epoch != job.epoch or session.state in {SessionState.IDLE, SessionState.CORRECTING}:
                     return
                 text = await _transcribe(job.audio)
+                if session.epoch != job.epoch or session.state in {SessionState.IDLE, SessionState.CORRECTING}:
+                    return
                 logger.debug("transcribed: %r (final=%s)", text, job.final)
                 events = session.accept_hypothesis(job.epoch, text, final=job.final)
                 logger.info("inference events: %s", [e.type.value for e in events])
@@ -274,7 +280,7 @@ async def websocket_endpoint(
                     if listening_start is not None:
                         elapsed = int(time.monotonic() - listening_start)
                         listening_start = None
-                        asyncio.create_task(report_usage(user_id, session_id, elapsed))
+                        await report_usage(user_id, session_id, elapsed)
                     final_job = audio_buffer.flush(session.epoch)
                     if final_job is not None:
                         queued_job = None
@@ -288,6 +294,11 @@ async def websocket_endpoint(
                 elif control.action == "correction_ended":
                     queued_job = None
                     audio_buffer.reset()
+                    if pending_job and not pending_job.done():
+                        pending_job.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await pending_job
+                    pending_job = None
                     events = session.correction_ended(control.epoch)
                     await send_events(events)
                 elif control.action == "reset":

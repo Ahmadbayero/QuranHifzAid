@@ -155,9 +155,18 @@ export default function App() {
     setState("listening");
     setSessionNotice(null);
     sendControl("start");
-    start();
+    if (!recording) {
+      start();
+    }
     setPendingStart(false);
-  }, [pendingStart, sendControl, start, status]);
+  }, [pendingStart, sendControl, start, status, recording]);
+
+  useEffect(() => {
+    if (status !== "connected" && recording) {
+      setPendingStart(true);
+      lastEpochRef.current = 0;
+    }
+  }, [status, recording]);
 
   useEffect(() => () => stopCorrectionAudio(), [stopCorrectionAudio]);
 

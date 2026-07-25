@@ -30,10 +30,10 @@ class AudioJob:
 class StreamingConfig:
     sample_rate: int = 16000
     window_seconds: float = 6.0  # Each ASR job looks at up to the last 6 seconds of audio.
-    stride_seconds: float = 0.88 # While the user is speaking, the system emits a new partial ASR job about every 0.8 seconds.
-    speech_rms: float = 0.045 # RMS loudness threshold used to decide whether incoming audio counts as speech.
-    min_speech_seconds: float = 0.55    # Minimum accumulated speech before the backend will create an ASR job.
-    final_silence_seconds: float = 0.7  # If the user was speaking and then stays silent for 0.55 seconds, the backend treats that as the end of an utterance and emits a final ASR chunk.
+    stride_seconds: float = 0.8 # While the user is speaking, the system emits a new partial ASR job about every 0.8 seconds.
+    speech_rms: float = 0.025 # RMS loudness threshold used to decide whether incoming audio counts as speech.
+    min_speech_seconds: float = 0.25    # Minimum accumulated speech before the backend will create an ASR job.
+    final_silence_seconds: float = 0.55  # If the user was speaking and then stays silent for 0.55 seconds, the backend treats that as the end of an utterance and emits a final ASR chunk.
     hesitation_seconds: float = 3.5     # Intended threshold for detecting a long pause or hesitation during recitation.
     max_buffer_seconds: float = 8.0     # Hard cap on how much audio is kept in memory.
 
