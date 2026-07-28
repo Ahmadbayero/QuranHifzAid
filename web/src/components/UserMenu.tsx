@@ -64,7 +64,7 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
         : "w-10 h-10 text-base";
     return (
       <div
-        className={`${classes} rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center overflow-hidden shrink-0`}
+        className={`${classes} rounded-full bg-emerald-900/50 text-emerald-300 flex items-center justify-center overflow-hidden shrink-0`}
       >
         {avatar ? (
           <img src={avatar} alt="" className="w-full h-full object-cover" />
@@ -79,13 +79,13 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
     <div>
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 rounded-full bg-white border border-stone-200 pl-1 pr-3 py-1 shadow-sm hover:shadow-md transition-shadow"
+        className="flex items-center gap-2 rounded-full bg-stone-900 border border-stone-700 pl-1 pr-3 py-1 shadow-sm hover:shadow-md transition-shadow"
       >
         <Avatar size="sm" />
-        <span className="text-sm font-semibold text-stone-700">{remaining}</span>
+        <span className="text-sm font-semibold text-stone-200">{remaining}</span>
         <ChevronDown
           size={14}
-          className={`text-stone-400 transition-transform ${open ? "rotate-180" : ""}`}
+          className={`text-stone-500 transition-transform ${open ? "rotate-180" : ""}`}
         />
       </button>
 
@@ -93,23 +93,23 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
         <div className="fixed inset-0 z-50">
           <button
             onClick={() => setOpen(false)}
-            className="absolute inset-0 bg-stone-900/20 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
             aria-label="Close profile menu"
           />
 
           <div className="absolute inset-x-0 top-0 flex justify-end p-4 pt-20 sm:pt-24 pointer-events-none">
-            <div className="pointer-events-auto w-full max-w-xs rounded-3xl border border-stone-200 bg-white p-4 shadow-2xl animate-slide-down">
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-stone-100">
+            <div className="pointer-events-auto w-full max-w-xs rounded-3xl border border-stone-700 bg-stone-900 p-4 shadow-2xl animate-slide-down">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-stone-700">
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar size="md" />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-stone-800 truncate">{name}</p>
-                    <p className="text-xs text-stone-500 truncate">{user?.email}</p>
+                    <p className="text-sm font-semibold text-stone-100 truncate">{name}</p>
+                    <p className="text-xs text-stone-400 truncate">{user?.email}</p>
                   </div>
                 </div>
                 <button
                   onClick={() => setOpen(false)}
-                  className="rounded-full p-2 text-stone-400 hover:bg-stone-100 hover:text-stone-700 transition-colors"
+                  className="rounded-full p-2 text-stone-500 hover:bg-stone-800 hover:text-stone-200 transition-colors"
                   aria-label="Close profile menu"
                 >
                   <X size={16} />
@@ -118,18 +118,18 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
 
               <div className="py-3 space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-stone-500 flex items-center gap-1.5">
+                  <span className="text-stone-400 flex items-center gap-1.5">
                     <Clock size={14} />
                     Remaining
                   </span>
-                  <span className="font-semibold text-stone-800">{remaining}</span>
+                  <span className="font-semibold text-stone-100">{remaining}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-stone-500 flex items-center gap-1.5">
+                  <span className="text-stone-400 flex items-center gap-1.5">
                     <Crown size={14} />
                     Plan
                   </span>
-                  <span className="font-semibold text-emerald-700">
+                  <span className="font-semibold text-emerald-400">
                     {entitlement?.has_subscription
                       ? entitlement.plan === "yearly"
                         ? "Yearly"
@@ -144,7 +144,7 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
                   setOpen(false);
                   signOut();
                 }}
-                className="w-full mt-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-stone-100 text-stone-700 text-sm font-medium hover:bg-stone-200 transition-colors"
+                className="w-full mt-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-stone-800 text-stone-200 text-sm font-medium hover:bg-stone-700 transition-colors"
               >
                 <LogOut size={16} />
                 Sign out

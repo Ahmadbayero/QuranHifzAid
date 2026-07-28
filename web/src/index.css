@@ -10,17 +10,16 @@
 
 body {
   margin: 0;
-  background: #f9f5eb;
-  color: #1c1917;
+  background: #0c0a09;
+  color: #e7e5e4;
   font-family: "Inter", "Noto Naskh Arabic", "Amiri", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* A very subtle paper-like texture */
 .textured {
-  background-color: #f9f5eb;
+  background-color: #0c0a09;
   background-image:
-    radial-gradient(circle at 18% 22%, rgba(120, 113, 108, 0.04) 0%, transparent 24%),
-    radial-gradient(circle at 82% 78%, rgba(120, 113, 108, 0.04) 0%, transparent 24%);
+    radial-gradient(circle at 18% 22%, rgba(231, 229, 228, 0.03) 0%, transparent 24%),
+    radial-gradient(circle at 82% 78%, rgba(231, 229, 228, 0.03) 0%, transparent 24%);
 }

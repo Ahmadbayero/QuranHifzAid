@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import type { VersePayload } from "../types";
 
 interface Props {
@@ -16,19 +16,19 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
   const currentWord = verse?.word_index ?? -1;
 
   const stateColors: Record<string, string> = {
-    idle: "text-stone-500",
-    listening: "text-emerald-600",
-    detecting: "text-amber-600",
-    locked: "text-emerald-600",
-    correcting: "text-red-500",
-    lost: "text-orange-500",
+    idle: "text-stone-400",
+    listening: "text-emerald-400",
+    detecting: "text-amber-400",
+    locked: "text-emerald-400",
+    correcting: "text-red-400",
+    lost: "text-orange-400",
   };
 
   return (
     <div className="flex flex-col items-center gap-6 px-4 py-8 w-full">
       {verse && (
         <div className="text-center">
-          <span className="text-sm font-medium text-stone-500">
+          <span className="text-sm font-medium text-stone-400">
             {verse.surah_name} — {verse.surah}:{verse.ayah}
           </span>
         </div>
@@ -42,50 +42,36 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
       >
         {words.length > 0 ? (
           words.map((word, i) => {
-            let className = "text-stone-800";
-            if (i < currentWord) className = "text-emerald-700";
-            else if (i === currentWord) className = "text-amber-600 font-bold";
+            let className = "text-stone-600 select-none";
+            let style: CSSProperties = { filter: "blur(3px)" };
+            if (i < currentWord) {
+              className = "text-emerald-400";
+              style = {};
+            } else if (i === currentWord) {
+              className = "text-amber-400 font-bold";
+              style = {};
+            }
             return (
-              <span key={i} className={className}>
+              <span key={i} className={className} style={style}>
                 {word}{i < words.length - 1 ? "\u00A0" : ""}
               </span>
             );
           })
         ) : (
-          <span className="text-stone-500 text-xl text-center block">
+          <span className="text-stone-400 text-xl text-center block">
             ابدأ التلاوة وسيتم التعرف على الموضع تلقائياً
           </span>
         )}
       </div>
 
-      {(verse?.expected?.length || verse?.heard?.length) && (
-        <div className="w-full max-w-3xl rounded-2xl border border-stone-200 bg-white p-4 text-right shadow-sm" dir="rtl" lang="ar">
-          {verse.detail && (
-            <p className="mb-3 text-sm text-stone-500">{verse.detail}</p>
-          )}
-          {verse.expected?.length ? (
-            <p className="text-sm text-red-600">
-              <span className="text-stone-500">المتوقع: </span>
-              {verse.expected.join(" ")}
-            </p>
-          ) : null}
-          {verse.heard?.length ? (
-            <p className="mt-2 text-sm text-amber-600">
-              <span className="text-stone-500">المسموع: </span>
-              {verse.heard.join(" ")}
-            </p>
-          ) : null}
-        </div>
-      )}
-
       {verse?.next_verse && (
-        <div className="w-full max-w-3xl border-t border-stone-200 pt-5" dir="rtl" lang="ar">
-          <p className="mb-2 text-sm font-medium text-stone-500">
+        <div className="w-full max-w-3xl border-t border-stone-700 pt-5" dir="rtl" lang="ar">
+          <p className="mb-2 text-sm font-medium text-stone-400">
             الآية التالية — {verse.next_verse.surah_name} {verse.next_verse.surah}:{verse.next_verse.ayah}
           </p>
           <p
-            className="text-right text-xl sm:text-2xl leading-loose text-stone-400"
-            style={{ fontFamily: "'Amiri Quran', 'Amiri', serif" }}
+            className="text-right text-xl sm:text-2xl leading-loose text-stone-500 select-none"
+            style={{ fontFamily: "'Amiri Quran', 'Amiri', serif", filter: "blur(4px)" }}
           >
             {verse.next_verse.text}
           </p>
@@ -102,7 +88,7 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
           {state === "lost" && "فقد التتبع - يعيد البحث"}
         </span>
         {confidence > 0 && state === "locked" && (
-          <span className="text-stone-500">
+          <span className="text-stone-400">
             {(confidence * 100).toFixed(0)}%
           </span>
         )}

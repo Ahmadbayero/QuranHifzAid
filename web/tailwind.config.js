@@ -5,9 +5,9 @@ export default {
     extend: {
       colors: {
         cream: {
-          DEFAULT: "#f9f5eb",
-          light: "#fdfbf6",
-          dark: "#f0eadf",
+          DEFAULT: "#0c0a09",
+          light: "#1c1917",
+          dark: "#292524",
         },
       },
       keyframes: {

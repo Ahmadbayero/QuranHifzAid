@@ -1,0 +1,9 @@
+# On Kaggle TPU, install inline in the notebook to protect the pre-installed TPU JAX.
+# See notebook_tpu_v5e.ipynb cell 2 for the correct install sequence.
+flax>=0.8.0
+optax>=0.2.0
+transformers>=4.44,<5
+soundfile>=0.12
+scipy>=1.11
+numpy>=1.24
+huggingface_hub>=0.23

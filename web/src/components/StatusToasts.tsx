@@ -100,7 +100,7 @@ export function StatusToasts({
       {entries.map((entry) => (
         <div
           key={entry.id}
-          className="pointer-events-auto flex items-center gap-3 rounded-full border border-red-100 bg-white px-4 py-2.5 shadow-lg text-red-700 text-sm font-medium animate-slide-down"
+          className="pointer-events-auto flex items-center gap-3 rounded-full border border-red-900/50 bg-stone-900 px-4 py-2.5 shadow-lg text-red-400 text-sm font-medium animate-slide-down"
         >
           {entry.icon}
           {entry.message}

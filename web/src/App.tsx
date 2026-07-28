@@ -231,7 +231,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="min-h-screen bg-cream textured flex items-center justify-center">
-        <Loader2 size={32} className="animate-spin text-stone-400" />
+        <Loader2 size={32} className="animate-spin text-stone-500" />
       </div>
     );
   }
@@ -251,13 +251,13 @@ export default function App() {
         internetLatencyMs={internetQuality.latencyMs}
       />
 
-      <header className="sticky top-0 z-40 w-full bg-cream/80 backdrop-blur-md border-b border-stone-200/60 px-4 py-3">
+      <header className="sticky top-0 z-40 w-full bg-cream/80 backdrop-blur-md border-b border-stone-700/60 px-4 py-3">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold">
               قرآن
             </div>
-            <h1 className="text-lg font-bold text-stone-800 tracking-tight">Quran Hifz Aid</h1>
+            <h1 className="text-lg font-bold text-stone-100 tracking-tight">Quran Hifz Aid</h1>
           </div>
           <UserMenu entitlement={entitlement} />
         </div>
@@ -273,20 +273,20 @@ export default function App() {
         />
 
         {error && (
-          <div className="flex items-center gap-2 text-red-600 text-sm mt-4 bg-red-50 px-3 py-2 rounded-xl border border-red-100">
+          <div className="flex items-center gap-2 text-red-400 text-sm mt-4 bg-red-950/40 px-3 py-2 rounded-xl border border-red-900/50">
             <AlertCircle size={16} />
             {error}
           </div>
         )}
 
         {sessionNotice && (
-          <div className="mt-4 max-w-2xl rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm text-amber-800">
+          <div className="mt-4 max-w-2xl rounded-2xl border border-amber-800/50 bg-amber-950/40 px-4 py-3 text-center text-sm text-amber-300">
             {sessionNotice}
           </div>
         )}
 
         {fetchingToken && (
-          <div className="flex items-center gap-2 text-stone-500 text-sm mt-4">
+          <div className="flex items-center gap-2 text-stone-400 text-sm mt-4">
             <Loader2 size={16} className="animate-spin" />
             Preparing session...
           </div>
@@ -297,8 +297,8 @@ export default function App() {
           disabled={!hasQuota || fetchingToken}
           className={`mt-8 flex items-center gap-3 px-8 py-4 rounded-full text-lg font-semibold shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${
             recording
-              ? "bg-red-500 hover:bg-red-600 text-white shadow-red-200"
-              : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200"
+              ? "bg-red-500 hover:bg-red-600 text-white shadow-red-900/50"
+              : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-900/50"
           }`}
         >
           {recording ? <MicOff size={24} /> : <Mic size={24} />}
