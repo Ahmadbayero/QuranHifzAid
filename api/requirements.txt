@@ -1,7 +1,7 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 supabase>=2.0.0
-dodopayments>=0.1.0
+dodopayments[webhooks]>=0.1.0
 python-jose[cryptography]>=3.3
 pydantic>=2.0
 pydantic-settings>=2.0

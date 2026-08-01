@@ -8,6 +8,7 @@ from api.config import settings
 from api.auth import verify_internal_bearer, verify_supabase_jwt, get_user_id
 from api.entitlements import get_remaining_seconds, request_inference_session, record_usage_for_session
 from api.billing import create_checkout, get_dodo
+from dodopayments import AuthenticationError as DodoAuthError, APIConnectionError as DodoConnError, APIStatusError
 from api.supabase_client import get_supabase
 
 logging.basicConfig(level=logging.INFO)
@@ -75,7 +76,14 @@ async def create_billing_checkout(req: CheckoutRequest, claims: dict = Depends(v
         raise HTTPException(status_code=400, detail="plan must be 'monthly' or 'yearly'")
     user_id = get_user_id(claims)
     email = claims.get("email", "")
-    result = create_checkout(user_id, email, req.plan)
+    try:
+        result = create_checkout(user_id, email, req.plan)
+    except DodoAuthError:
+        raise HTTPException(status_code=502, detail="Payment provider rejected credentials. Check Dodo API key.")
+    except DodoConnError:
+        raise HTTPException(status_code=502, detail="Could not connect to payment provider.")
+    except APIStatusError as e:
+        raise HTTPException(status_code=502, detail=f"Payment provider error: {e}")
     return result
 
 
@@ -85,59 +93,72 @@ async def dodo_webhook(request: Request):
     try:
         body = await request.body()
         unwrapped = client.webhooks.unwrap(
-            body,
+            body.decode("utf-8") if isinstance(body, bytes) else body,
             headers={
                 "webhook-id": request.headers.get("webhook-id", ""),
                 "webhook-signature": request.headers.get("webhook-signature", ""),
                 "webhook-timestamp": request.headers.get("webhook-timestamp", ""),
             },
         )
-    except Exception:
+    except Exception as e:
+        logger.error("Webhook signature verification failed: %s: %s", type(e).__name__, e)
         raise HTTPException(status_code=401, detail="Invalid signature")
 
-    event_type = unwrapped.get("type", "")
-    data = unwrapped.get("data", {})
+    event_type = unwrapped.type
+    data = unwrapped.data
+    sub_id = getattr(data, "subscription_id", "")
+    logger.info("Webhook received: type=%s, sub=%s", event_type, sub_id)
     sb = get_supabase()
 
-    if event_type in ("subscription.active", "subscription.renewed", "subscription.updated"):
-        sub_id = data.get("subscription_id", "")
-        customer_id = data.get("customer_id", "")
-        customer_email = data.get("customer", {}).get("email", "") if isinstance(data.get("customer"), dict) else data.get("customer_email", "")
-        status = data.get("status", "active")
-        current_period_start = data.get("current_period_start")
-        current_period_end = data.get("current_period_end")
-        plan_code = "monthly"
-        product_id = data.get("product_id", "")
-        if product_id == settings.yearly_product_id:
-            plan_code = "yearly"
+    try:
+        if event_type in ("subscription.active", "subscription.renewed", "subscription.updated"):
+            customer = getattr(data, "customer", None)
+            customer_id = getattr(customer, "customer_id", "") if customer else ""
+            customer_email = getattr(customer, "email", "") if customer else ""
+            status = str(getattr(data, "status", "active"))
+            current_period_start = str(getattr(data, "previous_billing_date", "") or getattr(data, "created_at", ""))
+            current_period_end = str(getattr(data, "next_billing_date", "") or getattr(data, "expires_at", ""))
+            plan_code = "monthly"
+            product_id = getattr(data, "product_id", "")
+            if product_id == settings.yearly_product_id:
+                plan_code = "yearly"
 
-        existing = sb.table("subscriptions").select("*").eq("dodo_subscription_id", sub_id).execute()
-        row = {
-            "dodo_subscription_id": sub_id,
-            "dodo_customer_id": customer_id,
-            "status": status,
-            "plan_code": plan_code,
-            "current_period_start": current_period_start,
-            "current_period_end": current_period_end,
-        }
-        if existing.data:
-            sb.table("subscriptions").update(row).eq("dodo_subscription_id", sub_id).execute()
-        else:
-            user_lookup = sb.table("profiles").select("user_id").eq("email", customer_email).execute()
-            if user_lookup.data:
-                row["user_id"] = user_lookup.data[0]["user_id"]
-                sb.table("subscriptions").insert(row).execute()
+            existing = sb.table("subscriptions").select("*").eq("dodo_subscription_id", sub_id).execute()
+            row = {
+                "dodo_subscription_id": sub_id,
+                "dodo_customer_id": customer_id,
+                "status": status,
+                "plan_code": plan_code,
+                "current_period_start": current_period_start,
+                "current_period_end": current_period_end,
+            }
+            if existing.data:
+                sb.table("subscriptions").update(row).eq("dodo_subscription_id", sub_id).execute()
+                logger.info("Webhook: updated subscription %s", sub_id)
             else:
-                logger.warning("Webhook: no user found for email %s", customer_email)
+                user_lookup = sb.table("profiles").select("user_id").eq("email", customer_email).execute()
+                if user_lookup.data:
+                    row["user_id"] = user_lookup.data[0]["user_id"]
+                    sb.table("subscriptions").insert(row).execute()
+                    logger.info("Webhook: inserted subscription %s for user %s", sub_id, row["user_id"])
+                else:
+                    logger.warning("Webhook: no user found for email %s", customer_email)
 
-    elif event_type in ("subscription.on_hold", "subscription.failed"):
-        sub_id = data.get("subscription_id", "")
-        sb.table("subscriptions").update({"status": "on_hold"}).eq("dodo_subscription_id", sub_id).execute()
-
-    elif event_type == "payment.failed":
-        sub_id = data.get("subscription_id", "")
-        if sub_id:
+        elif event_type in ("subscription.on_hold", "subscription.failed"):
             sb.table("subscriptions").update({"status": "on_hold"}).eq("dodo_subscription_id", sub_id).execute()
+            logger.info("Webhook: set subscription %s to on_hold", sub_id)
+
+        elif event_type == "payment.failed":
+            if sub_id:
+                sb.table("subscriptions").update({"status": "on_hold"}).eq("dodo_subscription_id", sub_id).execute()
+                logger.info("Webhook: payment.failed for %s", sub_id)
+
+        else:
+            logger.info("Webhook: unhandled event type %s", event_type)
+
+    except Exception as e:
+        logger.error("Webhook processing failed: %s: %s", type(e).__name__, e)
+        raise HTTPException(status_code=500, detail=f"Webhook processing error: {e}")
 
     return {"received": True}
 

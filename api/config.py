@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,12 +15,12 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str = ""
     app_api_auth_token: str = ""
 
-    dodo_api_key: str = ""
-    dodo_webhook_key: str = ""
-    dodo_environment: str = "test_mode"
+    dodo_api_key: str = Field(default="", validation_alias=AliasChoices("dodo_api_key", "dodo_payments_api_key"))
+    dodo_webhook_key: str = Field(default="", validation_alias=AliasChoices("dodo_webhook_key", "dodo_payments_webhook_key"))
+    dodo_environment: str = Field(default="test_mode", validation_alias=AliasChoices("dodo_environment", "dodo_payments_environment"))
 
-    monthly_product_id: str = ""
-    yearly_product_id: str = ""
+    monthly_product_id: str = Field(default="", validation_alias=AliasChoices("monthly_product_id", "dodo_monthly_product_id"))
+    yearly_product_id: str = Field(default="", validation_alias=AliasChoices("yearly_product_id", "dodo_yearly_product_id"))
 
     inference_token_secret: str = "change-me-in-production"
     inference_token_ttl_seconds: int = 60

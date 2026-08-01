@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, Clock, Crown, LogOut, X } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import type { Entitlement } from "../lib/api";
+import { SubscriptionModal } from "./SubscriptionModal";
 
 function formatMinutes(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -41,6 +42,7 @@ function userName(user: ReturnType<typeof useAuth>["user"]): string {
 export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
   const { user, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
   const avatar = avatarUrl(user);
   const initials = userInitials(user);
   const name = userName(user);
@@ -116,7 +118,13 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
                 </button>
               </div>
 
-              <div className="py-3 space-y-2">
+              <button
+                onClick={() => {
+                  setOpen(false);
+                  setSubOpen(true);
+                }}
+                className="w-full py-3 space-y-2 rounded-2xl -mx-1 px-1 text-left hover:bg-stone-800/60 transition-colors group"
+              >
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-stone-400 flex items-center gap-1.5">
                     <Clock size={14} />
@@ -129,15 +137,19 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
                     <Crown size={14} />
                     Plan
                   </span>
-                  <span className="font-semibold text-emerald-400">
+                  <span className="font-semibold text-emerald-400 flex items-center gap-1">
                     {entitlement?.has_subscription
                       ? entitlement.plan === "yearly"
                         ? "Yearly"
                         : "Monthly"
                       : "Free trial"}
+                    <ChevronDown
+                      size={12}
+                      className="text-stone-500 -rotate-90 group-hover:text-stone-300 transition-colors"
+                    />
                   </span>
                 </div>
-              </div>
+              </button>
 
               <button
                 onClick={() => {
@@ -152,6 +164,13 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
             </div>
           </div>
         </div>
+      )}
+
+      {subOpen && (
+        <SubscriptionModal
+          entitlement={entitlement}
+          onClose={() => setSubOpen(false)}
+        />
       )}
     </div>
   );
