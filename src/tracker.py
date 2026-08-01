@@ -37,7 +37,7 @@ class Event:
 class Tracker:
     """Consumes recognized words; emits events (lock-on, mistakes, etc.)."""
 
-    MIN_LOCK_WORDS = 1
+    MIN_LOCK_WORDS = 3
     MAX_BUFFER = 14
     SKIP_LOOKAHEAD = 2
     REPEAT_LOOKBEHIND = 8
@@ -46,6 +46,8 @@ class Tracker:
     LOCK_SCORE = 0.72
     LOCK_MARGIN = 0.02
     LOCK_MATCH_ADVANTAGE = 2
+    SHORT_LOCK_SCORE = 0.90   # short utterances must match (near-)exactly
+    SHORT_LOCK_MARGIN = 0.3   # ... and be unambiguous against the runner-up
 
     def __init__(self, index: QuranIndex):
         self.index = index
@@ -107,13 +109,22 @@ class Tracker:
             self.pos = self._skip_rewind_pos
             self._skip_rewind_pos = -1
 
+    def restore(self, locked: bool, pos: int, confidence: float) -> None:
+        """Roll back to a prior alignment after a mis-heard lock was vetoed."""
+        self.locked = locked
+        self.pos = pos
+        self.confidence = confidence
+        self._detect_buf.clear()
+        self._pending_bad.clear()
+        self._unmatched_streak = 0
+
     # --------------------------------------------------------------- detect
     def _detect(self, word: str) -> Event | None:
         self._detect_buf.append(word)
         if len(self._detect_buf) > self.MAX_BUFFER:
             self._detect_buf.pop(0)
         if len(self._detect_buf) < self.MIN_LOCK_WORDS:
-            return None
+            return self._detect_short()
         for start in range(len(self._detect_buf) - self.MIN_LOCK_WORDS + 1):
             buf = self._detect_buf[start:]
             ranked = self.index.rank(buf, max_candidates=3)
@@ -141,6 +152,55 @@ class Tracker:
                 confidence=self.confidence,
             )
         return None
+
+    def _detect_short(self) -> Event | None:
+        """Lock on a short utterance only when the match is exact and unambiguous
+        (e.g. a unique word like "والفجر" opening 89:1)."""
+        buf = self._detect_buf
+        if not buf:
+            return None
+        ranked = self.index.rank(buf, max_candidates=256)
+        if not ranked:
+            return None
+        best = ranked[0]
+        if best.matched_words != len(buf) or best.score < self.SHORT_LOCK_SCORE:
+            return None
+        ambiguous = [c for c in ranked if best.score - c.score < self.SHORT_LOCK_MARGIN]
+        if len(ambiguous) > 1:
+            # Tied positions: at session start the reciter begins at a verse
+            # boundary. A single content-start candidate disambiguates (content
+            # start skips the basmala prefix on surah openers, so 55:1 counts);
+            # if several remain, the unique surah opener wins the tie
+            # ("الرحمن" -> 55:1 over 1:3; "الحاقة" -> 69:1).
+            starts = [c for c in ambiguous if self._is_content_start(c.flat_idx)]
+            if len(starts) > 1:
+                openers = [c for c in starts if self.index.verse_of(c.flat_idx)["ayah"] == 1]
+                starts = openers
+            if len(starts) != 1:
+                return None
+            best = starts[0]
+        self.locked = True
+        self.pos = best.flat_idx + len(buf)
+        self.confidence = best.score
+        self._detect_buf.clear()
+        return Event(
+            EventType.LOCKED,
+            self.pos,
+            detail=f"locked at {self.index.location_str(best.flat_idx)} (short match)",
+            confidence=self.confidence,
+        )
+
+    def _is_content_start(self, flat_idx: int) -> bool:
+        """True if flat_idx begins a verse's content, treating the basmala prefix
+        the index adds to surah openers as not part of the verse."""
+        pos = self.index.position(flat_idx)
+        if pos.word_idx == 0:
+            return True
+        verse = self.index.verses[pos.verse_idx]
+        if verse["ayah"] != 1:
+            return False
+        words = verse["norm"].split()
+        return pos.word_idx == 4 and words[:4] == ["بسم", "الله", "الرحمن", "الرحيم"]
 
     # ---------------------------------------------------------------- track
     def _track(self, word: str) -> list[Event]:

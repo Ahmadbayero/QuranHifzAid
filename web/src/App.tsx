@@ -143,9 +143,9 @@ export default function App() {
     }
   }, [playCorrectionAudio, stopCorrectionAudio]);
 
-  const { status, epoch, sendControl, sendAudio } = useWebSocket(handleEvent, inferenceToken);
+  const { status, epoch, sendControl, sendAudio, backgroundNoise } = useWebSocket(handleEvent, inferenceToken);
   sendControlRef.current = sendControl;
-  const { recording, error, start, stop, backgroundNoise } = useAudioCapture(
+  const { recording, error, start, stop } = useAudioCapture(
     sendAudio,
     status === "connected" && recordingStateEnabled(state),
     epoch,

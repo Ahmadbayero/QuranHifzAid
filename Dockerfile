@@ -20,6 +20,7 @@ RUN pip install --upgrade pip && pip install -r requirements-server.txt
 COPY data/quran.json data/quran.json
 COPY data/word_timings.json data/word_timings.json
 COPY models/quran-ft-v3/ models/quran-ft-v3/
+COPY models/silero_vad.onnx models/silero_vad.onnx
 COPY src/ src/
 
 ENV PYTHONPATH=/app/src \

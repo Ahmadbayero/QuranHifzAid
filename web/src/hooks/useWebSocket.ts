@@ -28,14 +28,16 @@ function normalizeServerEvent(raw: IncomingServerEvent): ServerEvent {
   };
 }
 
-const QUIET_FRAME_RMS = 0.06;
-const NOISY_BACKGROUND_RMS = 0.018;
+const VAD_SPEECH_ONSET = 0.5;          // frames at/above this are speech, not background
+const NOISY_BACKGROUND_PROB = 0.2;     // noise floor (EMA of sub-onset probs) above this = poor
 const INTERNET_POOR_LATENCY_MS = 450;
 
 export function useWebSocket(onEvent: (event: ServerEvent) => void, token: string | null) {
   const wsRef = useRef<WebSocket | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const [epoch, setEpoch] = useState(0);
+  const [backgroundNoise, setBackgroundNoise] = useState<IndicatorStatus>("unknown");
+  const noiseFloorRef = useRef<number | null>(null);
   const reconnectTimer = useRef<number>(0);
   const reconnectAttemptsRef = useRef(0);
   const hasConnectedRef = useRef(false);
@@ -63,6 +65,8 @@ export function useWebSocket(onEvent: (event: ServerEvent) => void, token: strin
       setStatus("connected");
     };
     ws.onclose = () => {
+      noiseFloorRef.current = null;
+      setBackgroundNoise("unknown");
       if (manualCloseRef.current || !token) {
         setStatus("disconnected");
         return;
@@ -85,7 +89,20 @@ export function useWebSocket(onEvent: (event: ServerEvent) => void, token: strin
             ? await e.data.text()
             : String(e.data);
       try {
-        const event = normalizeServerEvent(JSON.parse(data) as IncomingServerEvent);
+        const raw = JSON.parse(data) as IncomingServerEvent & { speech_probability?: number };
+        if (raw.type === "noise") {
+          // Server VAD: sample the speech probability while the user is NOT
+          // speaking (sub-onset frames) to estimate the background noise floor.
+          const prob = raw.speech_probability;
+          if (typeof prob === "number" && prob < VAD_SPEECH_ONSET) {
+            noiseFloorRef.current = noiseFloorRef.current === null
+              ? prob
+              : noiseFloorRef.current * 0.85 + prob * 0.15;
+            setBackgroundNoise(noiseFloorRef.current < NOISY_BACKGROUND_PROB ? "good" : "poor");
+          }
+          return;
+        }
+        const event = normalizeServerEvent(raw);
         console.info("WebSocket server event:", event);
         if (event.epoch !== undefined) setEpoch(event.epoch);
         onEventRef.current(event);
@@ -140,7 +157,7 @@ export function useWebSocket(onEvent: (event: ServerEvent) => void, token: strin
     }
   }, []);
 
-  return { status, epoch, sendControl, sendAudio };
+  return { status, epoch, sendControl, sendAudio, backgroundNoise };
 }
 
 export function useInternetQuality(apiBase: string, enabled: boolean) {
@@ -232,9 +249,6 @@ export function useAudioCapture(
   const workletRef = useRef<AudioWorkletNode | null>(null);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [backgroundNoise, setBackgroundNoise] = useState<IndicatorStatus>("unknown");
-  const quietRmsRef = useRef<number | null>(null);
-  const lastMetricsUpdateRef = useRef(0);
   const activeRef = useRef(active);
   activeRef.current = active;
   const epochRef = useRef(epoch);
@@ -242,9 +256,6 @@ export function useAudioCapture(
 
   const start = useCallback(async () => {
     try {
-      quietRmsRef.current = null;
-      lastMetricsUpdateRef.current = 0;
-      setBackgroundNoise("unknown");
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { channelCount: 1, sampleRate: 16000, echoCancellation: true, noiseSuppression: true },
       });
@@ -256,25 +267,6 @@ export function useAudioCapture(
       const node = new AudioWorkletNode(ctx, "pcm-processor");
       node.port.onmessage = (e) => {
         const pcm16 = e.data as ArrayBuffer;
-        const samples = new Int16Array(pcm16);
-        if (samples.length) {
-          let sumSquares = 0;
-          for (let i = 0; i < samples.length; i++) {
-            const normalized = samples[i] / 32768;
-            sumSquares += normalized * normalized;
-          }
-          const rms = Math.sqrt(sumSquares / samples.length);
-          if (rms < QUIET_FRAME_RMS) {
-            quietRmsRef.current = quietRmsRef.current === null
-              ? rms
-              : quietRmsRef.current * 0.85 + rms * 0.15;
-            const now = performance.now();
-            if (now - lastMetricsUpdateRef.current >= 250 && quietRmsRef.current !== null) {
-              lastMetricsUpdateRef.current = now;
-              setBackgroundNoise(quietRmsRef.current < NOISY_BACKGROUND_RMS ? "good" : "poor");
-            }
-          }
-        }
         if (activeRef.current) {
           sendAudio(pcm16);
         }
@@ -299,15 +291,12 @@ export function useAudioCapture(
     streamRef.current = null;
     ctxRef.current?.close();
     ctxRef.current = null;
-    quietRmsRef.current = null;
-    lastMetricsUpdateRef.current = 0;
-    setBackgroundNoise("unknown");
     setRecording(false);
   }, []);
 
   useEffect(() => () => stop(), [stop]);
 
-  return { recording, error, start, stop, backgroundNoise };
+  return { recording, error, start, stop };
 }
 
 const workletCode = `

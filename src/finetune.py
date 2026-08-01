@@ -33,6 +33,10 @@ SAMPLE_RATE = 16000
 
 def load_manifest(path: Path) -> Dataset:
     entries = json.loads(path.read_text(encoding="utf-8"))
+    for e in entries:
+        p = Path(e["audio"])
+        if not p.is_absolute():
+            e["audio"] = str(ROOT / p)
     ds = Dataset.from_list(entries)
     return ds.cast_column("audio", Audio(sampling_rate=SAMPLE_RATE))
 

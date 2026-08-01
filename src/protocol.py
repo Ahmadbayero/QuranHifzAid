@@ -22,6 +22,7 @@ class MessageType(StrEnum):
     REPETITION = "repetition"
     HESITATION = "hesitation"
     CORRECTION = "correction"
+    NOISE = "noise"
     ERROR = "error"
 
 

@@ -19,7 +19,8 @@ models/
 # Large data files
 data/*.parquet
 data/train_manifest.json
-
+data/subset/
+hifz-data.zip
 # OS
 .DS_Store
 

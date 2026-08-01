@@ -16,6 +16,7 @@ export type MessageType =
   | "repetition"
   | "hesitation"
   | "correction"
+  | "noise"
   | "error"
   | "pause_audio";
 

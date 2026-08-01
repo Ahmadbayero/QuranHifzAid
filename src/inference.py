@@ -9,6 +9,7 @@ from quran_index import QuranIndex
 from streaming import HypothesisStabilizer
 from r2 import correction_clip_url
 from tracker import Event, EventType, Tracker
+from vad import FRAME_SAMPLES, SileroVAD
 
 
 def _correction_audio_url(surah: int, ayah: int, word_index: int) -> str:
@@ -31,9 +32,11 @@ class StreamingConfig:
     sample_rate: int = 16000
     window_seconds: float = 6.0  # Each ASR job looks at up to the last 6 seconds of audio.
     stride_seconds: float = 0.8 # While the user is speaking, the system emits a new partial ASR job about every 0.8 seconds.
-    speech_rms: float = 0.025 # RMS loudness threshold used to decide whether incoming audio counts as speech.
-    min_speech_seconds: float = 0.25    # Minimum accumulated speech before the backend will create an ASR job.
-    final_silence_seconds: float = 0.55  # If the user was speaking and then stays silent for 0.55 seconds, the backend treats that as the end of an utterance and emits a final ASR chunk.
+    vad_onset: float = 0.5      # Frame speech probability at/above this opens or continues speech.
+    vad_offset: float = 0.35    # Frame speech probability below this counts toward closing silence.
+    min_speech_seconds_detecting: float = 1.2  # Pre-lock: listen longer so the first ASR job carries several real words.
+    min_speech_seconds_tracking: float = 0.25  # Post-lock: low latency for mistake detection.
+    final_silence_seconds: float = 0.8  # If the user was speaking and then stays silent this long, the backend treats that as the end of an utterance and emits a final ASR chunk.
     hesitation_seconds: float = 3.5     # Intended threshold for detecting a long pause or hesitation during recitation.
     max_buffer_seconds: float = 8.0     # Hard cap on how much audio is kept in memory.
 
@@ -41,11 +44,16 @@ class StreamingConfig:
 class AudioWindowBuffer:
     def __init__(self, config: StreamingConfig):
         self.config = config
+        self.vad = SileroVAD(sample_rate=config.sample_rate)
         self._samples = np.empty(0, dtype=np.float32)
         self._samples_since_job = 0
         self._speech_active = False
         self._silence_samples = 0
         self._speech_samples = 0
+
+    @property
+    def speech_probability(self) -> float:
+        return self.vad.last_probability
 
     def reset(self) -> None:
         self._samples = np.empty(0, dtype=np.float32)
@@ -53,21 +61,26 @@ class AudioWindowBuffer:
         self._speech_active = False
         self._silence_samples = 0
         self._speech_samples = 0
+        self.vad.reset()
 
-    def push_pcm16(self, data: bytes, epoch: int) -> AudioJob | None:
+    def push_pcm16(self, data: bytes, epoch: int, locked: bool = False) -> AudioJob | None:
         if len(data) % 2:
             raise ValueError("PCM16 payload has an odd byte count")
         samples = np.frombuffer(data, dtype="<i2").astype(np.float32) / 32768.0
         if not len(samples):
             return None
-        rms = float(np.sqrt(np.mean(np.square(samples))))
-        speech = rms >= self.config.speech_rms
-        if speech:
-            self._speech_active = True
-            self._silence_samples = 0
-            self._speech_samples += len(samples)
-        elif self._speech_active:
-            self._silence_samples += len(samples)
+        for prob in self.vad.push(samples):
+            if prob >= self.config.vad_onset:
+                self._speech_active = True
+                self._silence_samples = 0
+                self._speech_samples += FRAME_SAMPLES
+            elif prob >= self.config.vad_offset and self._speech_active:
+                # Ambiguous band: recitation often dips here mid-phrase;
+                # treat as speech continuation rather than closing silence.
+                self._silence_samples = 0
+                self._speech_samples += FRAME_SAMPLES
+            elif self._speech_active:
+                self._silence_samples += FRAME_SAMPLES
         self._samples = np.concatenate((self._samples, samples))
         max_samples = int(self.config.max_buffer_seconds * self.config.sample_rate)
         if len(self._samples) > max_samples:
@@ -75,15 +88,19 @@ class AudioWindowBuffer:
         self._samples_since_job += len(samples)
         stride = int(self.config.stride_seconds * self.config.sample_rate)
         final_silence = int(self.config.final_silence_seconds * self.config.sample_rate)
-        min_speech = int(self.config.min_speech_seconds * self.config.sample_rate)
+        min_partial_speech = int(
+            (self.config.min_speech_seconds_tracking if locked else self.config.min_speech_seconds_detecting)
+            * self.config.sample_rate
+        )
+        min_final_speech = int(self.config.min_speech_seconds_tracking * self.config.sample_rate)
         if self._speech_active and self._silence_samples >= final_silence:
-            if self._speech_samples < min_speech:
+            if self._speech_samples < min_final_speech:
                 self.reset()
                 return None
             job = AudioJob(epoch, self._window(), True, time.monotonic())
             self.reset()
             return job
-        if self._speech_active and self._speech_samples >= min_speech and self._samples_since_job >= stride:
+        if self._speech_active and self._speech_samples >= min_partial_speech and self._samples_since_job >= stride:
             self._samples_since_job = 0
             return AudioJob(epoch, self._window(), False, time.monotonic())
         return None
@@ -93,7 +110,7 @@ class AudioWindowBuffer:
         return self._samples[-window:].copy()
 
     def flush(self, epoch: int) -> AudioJob | None:
-        min_speech = int(self.config.min_speech_seconds * self.config.sample_rate)
+        min_speech = int(self.config.min_speech_seconds_tracking * self.config.sample_rate)
         if self._speech_samples < min_speech or len(self._samples) == 0:
             self.reset()
             return None
@@ -158,7 +175,24 @@ class InferenceSession:
                     self.state = SessionState.DETECTING
                     return [self._event(MessageType.STATE, {"detail": "detecting"})]
             return []
-        events = self._translate(self.tracker.feed_words(stable))
+        prev_locked, prev_pos, prev_conf = self.tracker.locked, self.tracker.pos, self.tracker.confidence
+        prev_state = self.state
+        prev_last = self.last_position
+        prev_furthest = self.furthest_position
+        tracker_events = self.tracker.feed_words(stable)
+        events = self._translate(tracker_events)
+        lock_event = next((event for event in tracker_events if event.type == EventType.LOCKED), None)
+        if lock_event is not None and prev_furthest is not None:
+            # A fresh lock far outside the session window is almost always a
+            # mis-hearing, not a real jump: roll back and recite the current ayah.
+            new_pos = self.tracker.pos
+            self.last_position = prev_last
+            self.furthest_position = prev_furthest
+            if not self._candidate_within_session_window(new_pos, len(stable)):
+                self.tracker.restore(prev_locked, prev_pos, prev_conf)
+                self.state = prev_state
+                return self._jump_blocked_events()
+            self._remember_position(new_pos)
         has_correction = any(event.type == MessageType.CORRECTION for event in events)
         if final and not any(event.type == MessageType.POSITION for event in events):
             if has_correction:
@@ -263,7 +297,7 @@ class InferenceSession:
         return lower_bound <= candidate_pos <= upper_bound
 
     def _attempt_redetect_from_final(self, words: list[str], min_confidence: float = 0.0) -> tuple[list[SessionEvent], bool]:
-        if len(words) < Tracker.MIN_LOCK_WORDS:
+        if not words:
             return [], False
         fresh_tracker = Tracker(self.index)
         tracker_events = fresh_tracker.feed_words(words)
@@ -280,14 +314,30 @@ class InferenceSession:
             if distance < 20:
                 return [], False
         if not self._candidate_within_session_window(fresh_tracker.pos, len(words)):
-            self.state = SessionState.LOST
-            return [
-                self._event(MessageType.STATE, {"detail": "session_jump_blocked"}),
-                self._event(MessageType.ERROR, {"detail": "session_jump_blocked"}),
-            ], True
+            return self._jump_blocked_events(), True
         self.tracker = fresh_tracker
         self.stabilizer.reset()
         return self._translate(tracker_events), True
+
+    def _jump_blocked_events(self) -> list[SessionEvent]:
+        """A lock/redetect far outside the session window is almost always a
+        mis-hearing, not a real jump. Keep the current position, surface the
+        session-jump notice, and recite the current ayah so the user re-syncs."""
+        notice = self._event(MessageType.ERROR, {"detail": "session_jump_blocked"})
+        reference = self.last_position if self.last_position is not None else self.tracker.pos
+        if reference is None or reference < 0:
+            self.state = SessionState.LOST
+            return [self._event(MessageType.STATE, {"detail": "session_jump_blocked"}), notice]
+        ayah_start = self.index.ayah_start_flat_idx(reference)
+        ayah_end = self.index.ayah_end_flat_idx(reference)
+        self.state = SessionState.CORRECTING
+        self.correction_position = ayah_start
+        event = Event(EventType.MISTAKE, ayah_start, detail="session_jump_blocked", confidence=self.tracker.confidence)
+        return [
+            self._tracker_event(MessageType.CONFIRMED_MISTAKE, event),
+            notice,
+            self._correction_event(event, flat_idx=ayah_start, word_count=ayah_end - ayah_start),
+        ]
 
     def _correction_event(self, event: Event, flat_idx: int | None = None, word_count: int | None = None) -> SessionEvent:
         correction_idx = event.flat_idx if flat_idx is None else flat_idx

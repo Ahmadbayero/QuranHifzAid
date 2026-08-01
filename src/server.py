@@ -67,6 +67,7 @@ _index: QuranIndex | None = None
 _asr_semaphore = asyncio.Semaphore(max(1, int(os.environ.get("ASR_MAX_CONCURRENCY", "1"))))
 _active_sessions = 0
 MAX_AUDIO_CHUNK_BYTES = int(os.environ.get("MAX_AUDIO_CHUNK_BYTES", "65536"))
+NOISE_INTERVAL_SECONDS = float(os.environ.get("NOISE_INTERVAL_SECONDS", "0.25"))
 SERVER_BUILD = "2026-07-14-events-v2"
 
 
@@ -203,6 +204,7 @@ async def websocket_endpoint(
     config = StreamingConfig()
     audio_buffer = AudioWindowBuffer(config)
     epoch = 0
+    last_noise_sent = 0.0
     transcribe_lock = asyncio.Lock()
     pending_job = None
     queued_job = None
@@ -316,7 +318,18 @@ async def websocket_endpoint(
                 if len(bytes_data) > MAX_AUDIO_CHUNK_BYTES:
                     await ws.send_json({"type": "error", "detail": "audio chunk is too large"})
                     continue
-                job = audio_buffer.push_pcm16(bytes_data, session.epoch)
+                job = audio_buffer.push_pcm16(
+                    bytes_data, session.epoch, locked=getattr(session.tracker, "locked", False)
+                )
+                prob = getattr(audio_buffer, "speech_probability", None)
+                now = time.monotonic()
+                if prob is not None and now - last_noise_sent >= NOISE_INTERVAL_SECONDS:
+                    last_noise_sent = now
+                    await ws.send_json({
+                        "type": MessageType.NOISE.value,
+                        "epoch": session.epoch,
+                        "speech_probability": round(prob, 3),
+                    })
                 if job is None:
                     continue
                 logger.debug("audio job: epoch=%d final=%s samples=%d", job.epoch, job.final, len(job.audio))

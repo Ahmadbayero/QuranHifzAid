@@ -63,7 +63,7 @@ def test_websocket_queues_final_job_while_partial_is_running(monkeypatch):
         def reset(self):
             self.calls = 0
 
-        def push_pcm16(self, data, epoch):
+        def push_pcm16(self, data, epoch, locked=False):
             self.calls += 1
             if self.calls == 1:
                 return server.AudioJob(epoch, np.zeros(1, dtype=np.float32), False, time.monotonic())
@@ -86,7 +86,7 @@ def test_websocket_queues_final_job_while_partial_is_running(monkeypatch):
             self.sequence += 1
             return server.SessionEvent(message_type, self.epoch, self.sequence, self.state, payload)
 
-        def start(self, epoch):
+        def start(self, epoch, resume_position=None):
             self.epoch = epoch
             self.sequence = 0
             self.state = server.SessionState.LISTENING

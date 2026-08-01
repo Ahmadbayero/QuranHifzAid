@@ -82,7 +82,9 @@ def test_session_redetects_when_recitation_jumps_to_new_surah():
     assert not any(event.type == MessageType.POSITION for event in jumped_events)
     assert any(event.type == MessageType.ERROR for event in jumped_events)
     assert jumped_events[-1].payload["detail"] == "session_jump_blocked"
-    assert session.state == SessionState.LOST
+    correction = next(event for event in jumped_events if event.type == MessageType.CORRECTION)
+    assert correction.payload["surah"] == 112
+    assert session.state == SessionState.CORRECTING
 
     session.start(4)
     restarted_events = session.accept_hypothesis(4, "والفجر وليال عشر والشفع والوتر", final=True)

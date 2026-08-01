@@ -13,6 +13,7 @@ Writes audio to data/subset/<reciter>/*.wav and train/val manifests to data/.
 import argparse
 import json
 import random
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -25,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SUBSET_DIR = ROOT / "data" / "subset"
 DATA_DIR = ROOT / "data"
 REPO_GLOB = "datasets/tarteel-ai/everyayah/data/train-*.parquet"
+MAX_SHARD_RETRIES = 10
 
 
 def shard_files(fs: HfFileSystem) -> list[str]:
@@ -50,41 +52,71 @@ def download_reciters(
     fs: HfFileSystem, files: list[str], wanted: set[str], per_reciter: int, seed: int
 ) -> list[dict]:
     """Download audio rows for wanted reciters, up to per_reciter each."""
-    quota = {r: per_reciter for r in wanted}
+    # File names are the per-reciter stream index, and the stream is
+    # deterministic (sorted shards, sequential row groups/rows), so re-running
+    # skips rows already on disk and appends nothing twice.
     samples: list[dict] = []
-    counters: dict[str, int] = defaultdict(int)
+    idx: dict[str, int] = defaultdict(int)  # rows seen per reciter, all runs
     for path in files:
-        if not any(quota[r] > 0 for r in wanted):
+        if all(idx[r] >= per_reciter for r in wanted):
             break
-        with fs.open(path) as f:
-            pf = pq.ParquetFile(f)
-            for rg in range(pf.num_row_groups):
-                reciters = pf.read_row_group(rg, columns=["reciter"]) \
-                    .column("reciter").to_pylist()
-                hits = {r for r in reciters if r in wanted and quota[r] > 0}
-                if not hits:
-                    continue
-                table = pf.read_row_group(rg)  # full row group, audio included
-                for i in range(table.num_rows):
-                    reciter = table.column("reciter")[i].as_py()
-                    if reciter not in wanted or quota[reciter] <= 0:
-                        continue
-                    audio = table.column("audio")[i].as_py()  # {bytes, path}
-                    text = table.column("text")[i].as_py()
-                    out_dir = SUBSET_DIR / reciter
-                    out_dir.mkdir(parents=True, exist_ok=True)
-                    out = out_dir / f"{counters[reciter]:06d}.wav"
-                    out.write_bytes(audio["bytes"])
-                    counters[reciter] += 1
-                    quota[reciter] -= 1
-                    samples.append(
-                        {"audio": str(out), "text": text, "reciter": reciter}
-                    )
-                done = sum(counters.values())
-                print(f"\r{done} files downloaded", end="", flush=True)
+        rg = 0
+        for attempt in range(MAX_SHARD_RETRIES + 1):
+            try:
+                with fs.open(path) as f:
+                    pf = pq.ParquetFile(f)
+                    while rg < pf.num_row_groups:
+                        reciters = pf.read_row_group(rg, columns=["reciter"]) \
+                            .column("reciter").to_pylist()
+                        hits = {r for r in reciters
+                                if r in wanted and idx[r] < per_reciter}
+                        if hits:
+                            # Cheap pass first: metadata columns only. The
+                            # audio-heavy full read happens only if some row's
+                            # wav is missing on disk.
+                            meta = pf.read_row_group(rg, columns=["reciter", "text"])
+                            missing: list[tuple[int, Path]] = []
+                            for i in range(meta.num_rows):
+                                reciter = meta.column("reciter")[i].as_py()
+                                if reciter not in wanted:
+                                    continue
+                                n = idx[reciter]
+                                idx[reciter] += 1
+                                if n >= per_reciter:
+                                    continue
+                                text = meta.column("text")[i].as_py()
+                                out_dir = SUBSET_DIR / reciter
+                                out_dir.mkdir(parents=True, exist_ok=True)
+                                out = out_dir / f"{n:06d}.wav"
+                                samples.append(
+                                    {"audio": str(out.relative_to(ROOT)),
+                                     "text": text, "reciter": reciter}
+                                )
+                                if not out.exists():
+                                    missing.append((i, out))
+                            if missing:
+                                table = pf.read_row_group(rg)  # audio included
+                                audio_col = table.column("audio")
+                                for i, out in missing:
+                                    tmp = out.with_suffix(".tmp")
+                                    tmp.write_bytes(audio_col[i].as_py()["bytes"])
+                                    tmp.rename(out)
+                            done = sum(min(idx[r], per_reciter) for r in wanted)
+                            print(f"\r{done} files downloaded", end="", flush=True)
+                        rg += 1
+                break
+            except Exception as e:
+                if attempt == MAX_SHARD_RETRIES:
+                    raise
+                wait = min(60, 5 * 2 ** attempt)
+                print(f"\n{path.rsplit('/', 1)[-1]} failed "
+                      f"({type(e).__name__}: {e}); "
+                      f"retrying from row group {rg} in {wait}s")
+                time.sleep(wait)
     print()
-    for r in wanted:
-        print(f"{r}: {counters[r]} files" + (" (exhausted)" if quota[r] > 0 else ""))
+    for r in sorted(wanted):
+        got = min(idx[r], per_reciter)
+        print(f"{r}: {got} files" + (" (exhausted)" if got < per_reciter else ""))
     return samples
 
 def write_manifests(samples: list[dict], val_frac: float, seed: int) -> None:
