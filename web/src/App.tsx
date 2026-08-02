@@ -7,7 +7,7 @@ import { AuthScreen } from "./components/AuthScreen";
 import { StatusToasts } from "./components/StatusToasts";
 import { UserMenu } from "./components/UserMenu";
 import { useAuth } from "./hooks/useAuth";
-import { getMe, requestInferenceSession, type Entitlement } from "./lib/api";
+import { getMe, requestInferenceSession, decodeJwtExp, type Entitlement } from "./lib/api";
 import type { ServerEvent, VersePayload } from "./types";
 
 function recordingStateEnabled(state: string) {
@@ -36,6 +36,7 @@ export default function App() {
   const lastEpochRef = useRef(0);
   const lastFlatIndexRef = useRef<number | null>(null);
   const isReconnectRef = useRef(false);
+  const refreshTimerRef = useRef<number>(0);
   const correctionAudioRef = useRef<HTMLAudioElement | null>(null);
   const sendControlRef = useRef<(action: string, ep?: number, resumePosition?: number) => void>(() => {});
   const sessionChecksEnabled = fetchingToken || pendingStart || state !== "idle";
@@ -143,7 +144,52 @@ export default function App() {
     }
   }, [playCorrectionAudio, stopCorrectionAudio]);
 
-  const { status, epoch, sendControl, sendAudio, backgroundNoise } = useWebSocket(handleEvent, inferenceToken);
+  const refreshInferenceToken = useCallback(async (): Promise<string | null> => {
+    setFetchingToken(true);
+    try {
+      const result = await requestInferenceSession();
+      if (result.allowed && result.token) {
+        setInferenceToken(result.token);
+        if (result.entitlement) setEntitlement(result.entitlement);
+        return result.token;
+      }
+    } catch (err) {
+      console.error("Failed to obtain inference token:", err);
+    } finally {
+      setFetchingToken(false);
+    }
+    return null;
+  }, []);
+
+  const ensureInferenceToken = useCallback(async () => {
+    if (inferenceToken) return inferenceToken;
+    return refreshInferenceToken();
+  }, [inferenceToken, refreshInferenceToken]);
+
+  // Proactively refresh the inference token before it expires so the
+  // WebSocket reconnects seamlessly instead of hitting 403 on expiry.
+  useEffect(() => {
+    clearTimeout(refreshTimerRef.current);
+    if (!inferenceToken) return;
+    const exp = decodeJwtExp(inferenceToken);
+    if (!exp) return;
+    const refreshAtMs = exp * 1000 - 30_000; // 30s before expiry
+    const delay = refreshAtMs - Date.now();
+    if (delay <= 0) {
+      refreshInferenceToken();
+      return;
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
+      refreshInferenceToken();
+    }, delay);
+    return () => clearTimeout(refreshTimerRef.current);
+  }, [inferenceToken, refreshInferenceToken]);
+
+  const { status, epoch, sendControl, sendAudio, backgroundNoise } = useWebSocket(
+    handleEvent,
+    inferenceToken,
+    refreshInferenceToken,
+  );
   sendControlRef.current = sendControl;
   const { recording, error, start, stop } = useAudioCapture(
     sendAudio,
@@ -178,24 +224,6 @@ export default function App() {
   }, [status, recording]);
 
   useEffect(() => () => stopCorrectionAudio(), [stopCorrectionAudio]);
-
-  const ensureInferenceToken = useCallback(async () => {
-    if (inferenceToken) return inferenceToken;
-    setFetchingToken(true);
-    try {
-      const result = await requestInferenceSession();
-      if (result.allowed && result.token) {
-        setInferenceToken(result.token);
-        if (result.entitlement) setEntitlement(result.entitlement);
-        return result.token;
-      }
-    } catch (err) {
-      console.error("Failed to get inference token:", err);
-    } finally {
-      setFetchingToken(false);
-    }
-    return null;
-  }, [inferenceToken]);
 
   const handleToggle = useCallback(async () => {
     if (recording) {

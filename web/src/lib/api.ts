@@ -66,6 +66,18 @@ export async function requestInferenceSession(): Promise<InferenceSessionRespons
   return res.json();
 }
 
+export function decodeJwtExp(token: string): number | null {
+  try {
+    const payload = token.split(".")[1];
+    const json = JSON.parse(
+      atob(payload.replace(/-/g, "+").replace(/_/g, "/")),
+    );
+    return typeof json.exp === "number" ? json.exp : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function createCheckout(plan: "monthly" | "yearly"): Promise<CheckoutResponse> {
   const res = await authFetch("/api/billing/checkout", {
     method: "POST",

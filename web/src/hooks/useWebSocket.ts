@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ServerEvent, SessionState } from "../types";
+import { decodeJwtExp } from "../lib/api";
 
 type ConnectionStatus = "disconnected" | "connecting" | "connected" | "error";
 type IndicatorStatus = "unknown" | "good" | "poor";
@@ -32,7 +33,11 @@ const VAD_SPEECH_ONSET = 0.5;          // frames at/above this are speech, not b
 const NOISY_BACKGROUND_PROB = 0.2;     // noise floor (EMA of sub-onset probs) above this = poor
 const INTERNET_POOR_LATENCY_MS = 450;
 
-export function useWebSocket(onEvent: (event: ServerEvent) => void, token: string | null) {
+export function useWebSocket(
+  onEvent: (event: ServerEvent) => void,
+  token: string | null,
+  onAuthFailure?: () => void,
+) {
   const wsRef = useRef<WebSocket | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const [epoch, setEpoch] = useState(0);
@@ -44,6 +49,8 @@ export function useWebSocket(onEvent: (event: ServerEvent) => void, token: strin
   const manualCloseRef = useRef(false);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
+  const onAuthFailureRef = useRef(onAuthFailure);
+  onAuthFailureRef.current = onAuthFailure;
 
   const connect = useCallback(() => {
     if (!token) {
@@ -71,9 +78,18 @@ export function useWebSocket(onEvent: (event: ServerEvent) => void, token: strin
         setStatus("disconnected");
         return;
       }
+      // If the token has expired, don't retry with the stale token —
+      // signal the parent to mint a fresh one instead of looping forever.
+      const exp = decodeJwtExp(token);
+      if (exp && Date.now() >= exp * 1000) {
+        setStatus("error");
+        onAuthFailureRef.current?.();
+        return;
+      }
       reconnectAttemptsRef.current += 1;
       if (!hasConnectedRef.current && reconnectAttemptsRef.current > 3) {
         setStatus("error");
+        onAuthFailureRef.current?.();
         return;
       }
       setStatus("disconnected");
