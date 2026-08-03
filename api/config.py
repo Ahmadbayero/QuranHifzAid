@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     app_api_url: str = "http://localhost:8001"
     frontend_url: str = "http://localhost:5173"
 
-    free_trial_seconds: int = 180
+    free_trial_seconds: int = 600
     monthly_quota_seconds: int = 36000
 
     cors_origins: list[str] = [

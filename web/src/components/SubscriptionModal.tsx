@@ -171,7 +171,7 @@ export function SubscriptionModal({
                   }`}
                 >
                   {plan.badge && (
-                    <span className="absolute top-2 right-2 rounded-full bg-white/20 text-[10px] font-semibold px-2 py-0.5">
+                    <span className="absolute top-2 left-2 rounded-full bg-white/20 text-[10px] font-semibold px-2 py-0.5">
                       {plan.badge}
                     </span>
                   )}

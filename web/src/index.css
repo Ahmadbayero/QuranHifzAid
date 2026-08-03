@@ -6,20 +6,44 @@
   --emerald: #10b981;
   --amber: #f59e0b;
   --red: #ef4444;
+
+  /* Light "cream/stone" theme — warm tones, not pure white */
+  --bg: 231 229 228;        /* stone-200 #e7e5e4 — page background (cream) */
+  --bg-light: 245 245 244;  /* stone-100 — header/cards (lighter cream) */
+  --bg-dark: 214 211 209;   /* stone-300 — borders/accents */
+
+  --stone-100: 28 25 23;    /* near-black — headings */
+  --stone-200: 41 37 36;    /* stone-800 — primary text */
+  --stone-300: 68 64 60;    /* stone-700 — strong text */
+  --stone-400: 87 83 78;    /* stone-600 — secondary text */
+  --stone-500: 120 113 108; /* stone-500 — muted text */
+  --stone-600: 168 162 158; /* stone-400 — light text */
+  --stone-700: 214 211 209; /* stone-300 — borders */
+  --stone-800: 245 245 244; /* stone-100 — input fields */
+  --stone-900: 250 250 249; /* stone-50 — card surfaces */
+}
+
+[data-theme="dark"] {
+  --bg: 12 10 9;
+  --bg-light: 28 25 23;
+  --bg-dark: 41 37 36;
+
+  --stone-100: 245 245 244;
+  --stone-200: 231 229 228;
+  --stone-300: 214 211 209;
+  --stone-400: 168 162 158;
+  --stone-500: 120 113 108;
+  --stone-600: 87 83 78;
+  --stone-700: 68 64 60;
+  --stone-800: 41 37 36;
+  --stone-900: 28 25 23;
 }
 
 body {
   margin: 0;
-  background: #0c0a09;
-  color: #e7e5e4;
+  background: rgb(var(--bg));
+  color: rgb(var(--stone-200));
   font-family: "Inter", "Noto Naskh Arabic", "Amiri", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-}
-
-.textured {
-  background-color: #0c0a09;
-  background-image:
-    radial-gradient(circle at 18% 22%, rgba(231, 229, 228, 0.03) 0%, transparent 24%),
-    radial-gradient(circle at 82% 78%, rgba(231, 229, 228, 0.03) 0%, transparent 24%);
 }

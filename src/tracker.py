@@ -43,15 +43,17 @@ class Tracker:
     REPEAT_LOOKBEHIND = 8
     MISTAKE_CONFIRM = 2
     LOST_AFTER = 10
+    REANCHOR_MIN_WORDS = 4
+    REANCHOR_WORDS = 12
+    REANCHOR_BACK = 10
+    REANCHOR_FORWARD = 80
+    REANCHOR_SCORE = 0.75
+    REANCHOR_MARGIN = 0.05
     LOCK_SCORE = 0.72
     LOCK_MARGIN = 0.02
     LOCK_MATCH_ADVANTAGE = 2
     SHORT_LOCK_SCORE = 0.90   # short utterances must match (near-)exactly
     SHORT_LOCK_MARGIN = 0.3   # ... and be unambiguous against the runner-up
-    REANCHOR_SCORE = 0.75    # minimum alignment score to accept a re-anchor
-    REANCHOR_BACKTRACK = 10  # how far behind the reference to search
-    REANCHOR_FORWARD = 80    # how far ahead of the reference to search
-    MAX_CORRECTIONS_PER_POS = 3  # after this many corrections at the same spot, skip past the ayah
 
     def __init__(self, index: QuranIndex):
         self.index = index
@@ -65,9 +67,6 @@ class Tracker:
         self._skip_rewind_pos = -1
         self._repeat_passes = 0
         self._in_repetition = False
-        self._correction_count = 0
-        self._correction_count_pos = -1
-        self._correction_clip_end = -1  # flat_idx past the last word in the correction clip
 
     # ---------------------------------------------------------------- public
     def feed_words(self, words: list[str]) -> list[Event]:
@@ -106,16 +105,12 @@ class Tracker:
         self._skip_rewind_pos = -1
         self._repeat_passes = 0
         self._in_repetition = False
-        self._correction_count = 0
-        self._correction_count_pos = -1
-        self._correction_clip_end = -1
 
     def correction_completed(self) -> None:
         self._pending_bad.clear()
         self._unmatched_streak = 0
         self._repeat_passes = 0
         self._in_repetition = False
-        self._last_correction_pos = -1  # allow MISTAKE to re-fire (counted)
         if self._skip_rewind_pos >= 0:
             self.pos = self._skip_rewind_pos
             self._skip_rewind_pos = -1
@@ -129,50 +124,55 @@ class Tracker:
         self._pending_bad.clear()
         self._unmatched_streak = 0
 
-    @property
-    def unmatched_streak(self) -> int:
-        return self._unmatched_streak
-
-    def reanchor(self, heard: list[str], reference_pos: int) -> bool:
-        """Try to re-align to the canonical stream using recently heard words.
-        Searches a local window around *reference_pos* for the best fuzzy
-        alignment.  If the score meets ``REANCHOR_SCORE``, snaps ``self.pos``
-        to the end of the matched block, re-locks, and clears all error state.
-        Returns ``True`` on success."""
-        if not heard or reference_pos < 0 or len(heard) < self.MIN_LOCK_WORDS:
-            return False
-        heard = heard[-self.MAX_BUFFER:]
-        n = len(heard)
-        search_start = max(0, reference_pos - self.REANCHOR_BACKTRACK)
-        search_end = min(len(self.index) - 1, reference_pos + self.REANCHOR_FORWARD)
-        best_score = 0.0
-        best_pos = -1
-        for start in range(search_start, search_end + 1):
-            canonical = self.index.expected_words(start, n)
-            if len(canonical) != n:
-                continue
-            score = sum(
-                1.0 if h == e else SequenceMatcher(None, h, e).ratio()
-                for h, e in zip(heard, canonical)
-            ) / n
-            if score > best_score:
-                best_score = score
-                best_pos = start + n
-        if best_score >= self.REANCHOR_SCORE and best_pos >= 0:
-            self.locked = True
-            self.pos = best_pos
-            self.confidence = best_score
-            self._pending_bad.clear()
-            self._unmatched_streak = 0
-            self._detect_buf.clear()
-            self._skip_rewind_pos = -1
-            self._repeat_passes = 0
-            self._in_repetition = False
-            self._correction_count = 0
-            self._correction_count_pos = -1
-            self._correction_clip_end = -1
-            return True
-        return False
+    def reanchor(self, heard: list[str], anchor: int) -> Event | None:
+        """Re-align to the canonical stream near *anchor* using the tail of the
+        recently heard words. Local-only recovery: the search region is bounded
+        around the anchor, and the best alignment must be clear of the runner-up
+        so repeated passages (e.g. the Ar-Rahman refrain) cannot mis-anchor."""
+        n = min(len(heard), self.REANCHOR_WORDS)
+        if n < self.REANCHOR_MIN_WORDS or anchor < 0:
+            return None
+        words = heard[-n:]
+        start = max(0, anchor - self.REANCHOR_BACK)
+        end = min(len(self.index.flat_words), anchor + self.REANCHOR_FORWARD)
+        if end - start < n:
+            return None
+        scores: list[tuple[int, float]] = []
+        for off in range(start, end - n + 1):
+            sims = [
+                1.0 if heard_w == exp_w else SequenceMatcher(None, heard_w, exp_w).ratio()
+                for heard_w, exp_w in zip(words, self.index.flat_words[off : off + n])
+            ]
+            scores.append((off, sum(sims) / n))
+        best_at, best_score = max(scores, key=lambda item: item[1])
+        runner_up = max(
+            (score for off, score in scores if abs(off - best_at) >= n),
+            default=0.0,
+        )
+        matched = sum(
+            1
+            for heard_w, exp_w in zip(words, self.index.flat_words[best_at : best_at + n])
+            if word_similar(heard_w, exp_w)
+        ) if best_at >= 0 else 0
+        if (
+            best_at < 0
+            or best_score < self.REANCHOR_SCORE
+            or matched < max(self.REANCHOR_MIN_WORDS, n - 2)
+            or best_score - runner_up < self.REANCHOR_MARGIN
+        ):
+            return None
+        self.locked = True
+        self.pos = best_at + n
+        self.confidence = best_score
+        self._detect_buf.clear()
+        self._pending_bad.clear()
+        self._unmatched_streak = 0
+        return Event(
+            EventType.LOCKED,
+            self.pos,
+            detail=f"re-anchored at {self.index.location_str(best_at)}",
+            confidence=self.confidence,
+        )
 
     # --------------------------------------------------------------- detect
     def _detect(self, word: str) -> Event | None:
@@ -345,28 +345,6 @@ class Tracker:
                 )
             )
         if len(self._pending_bad) >= self.MISTAKE_CONFIRM and self._last_correction_pos != self.pos:
-            if self._correction_count_pos == self.pos:
-                self._correction_count += 1
-            else:
-                self._correction_count = 1
-                self._correction_count_pos = self.pos
-            if self._correction_count >= self.MAX_CORRECTIONS_PER_POS:
-                skip_to = self._correction_clip_end if self._correction_clip_end > self.pos else self.index.ayah_end_flat_idx(self.pos)
-                skipped = skip_to - self.pos
-                self.pos = skip_to
-                self._pending_bad.clear()
-                self._unmatched_streak = 0
-                self._correction_count = 0
-                self._correction_count_pos = -1
-                self._last_correction_pos = -1
-                self.confidence = max(0.0, self.confidence - 0.03 * skipped)
-                events.append(Event(
-                    EventType.ADVANCED,
-                    self.pos,
-                    detail=f"skipped after {self.MAX_CORRECTIONS_PER_POS} corrections at {self.index.location_str(self.pos - skipped)}",
-                    confidence=self.confidence,
-                ))
-                return events
             self._last_correction_pos = self.pos
             events.append(
                 Event(

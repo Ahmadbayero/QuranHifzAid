@@ -5,7 +5,7 @@
 create table if not exists public.profiles (
     user_id uuid primary key references auth.users(id) on delete cascade,
     email text default '',
-    free_seconds_remaining int default 180,
+    free_seconds_remaining int default 600,
     created_at timestamptz default now()
 );
 
@@ -79,7 +79,7 @@ security definer
 as $$
 begin
     insert into public.profiles (user_id, email, free_seconds_remaining)
-    values (new.id, new.email, 180)
+    values (new.id, new.email, 600)
     on conflict (user_id) do nothing;
     return new;
 end;

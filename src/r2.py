@@ -53,26 +53,17 @@ def presigned_url(key: str, expires: int | None = None) -> str | None:
 
 def correction_clip_url(surah: int, ayah: int, word_index: int) -> str | None:
     """Presigned URL for the correction clip covering the given word index."""
-    rng = correction_clip_word_range(surah, ayah, word_index)
-    if rng is None:
-        return presigned_url(f"{surah:03d}{ayah:03d}_000.wav")
-    return presigned_url(rng[2])
-
-
-def correction_clip_word_range(surah: int, ayah: int, word_index: int) -> tuple[int, int, str] | None:
-    """Return (word_start_index, word_end_index, file) for the clip covering
-    the given word, or None if no manifest is available."""
     import json
     from pathlib import Path
 
     manifest_path = Path(__file__).resolve().parent.parent / "data" / "word_timings.json"
     if not manifest_path.exists():
-        return None
+        return presigned_url(f"{surah:03d}{ayah:03d}_000.wav")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     entry = manifest.get("entries", {}).get(f"{surah}:{ayah}")
     if not entry or "clips" not in entry:
-        return None
+        return presigned_url(f"{surah:03d}{ayah:03d}_000.wav")
     for clip_info in entry["clips"]:
         if clip_info["word_start_index"] <= word_index <= clip_info["word_end_index"]:
-            return clip_info["word_start_index"], clip_info["word_end_index"], clip_info["file"]
-    return None
+            return presigned_url(clip_info["file"])
+    return presigned_url(f"{surah:03d}{ayah:03d}_000.wav")

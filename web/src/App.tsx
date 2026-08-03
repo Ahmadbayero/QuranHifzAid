@@ -5,6 +5,7 @@ import { VerseDisplay } from "./components/VerseDisplay";
 import { SubscriptionBar } from "./components/SubscriptionBar";
 import { AuthScreen } from "./components/AuthScreen";
 import { StatusToasts } from "./components/StatusToasts";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { UserMenu } from "./components/UserMenu";
 import { useAuth } from "./hooks/useAuth";
 import { getMe, requestInferenceSession, decodeJwtExp, type Entitlement } from "./lib/api";
@@ -27,12 +28,12 @@ export default function App() {
   const [verse, setVerse] = useState<VersePayload | null>(null);
   const [issueVerse, setIssueVerse] = useState<VersePayload | null>(null);
   const [state, setState] = useState("idle");
-  const [confidence, setConfidence] = useState(0);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [inferenceToken, setInferenceToken] = useState<string | null>(null);
   const [fetchingToken, setFetchingToken] = useState(false);
   const [pendingStart, setPendingStart] = useState(false);
+  const [preparingLong, setPreparingLong] = useState(false);
   const lastEpochRef = useRef(0);
   const lastFlatIndexRef = useRef<number | null>(null);
   const isReconnectRef = useRef(false);
@@ -112,7 +113,6 @@ export default function App() {
       case "position":
         setState(event.state);
         setVerse(event.payload);
-        setConfidence(event.payload.confidence ?? 0);
         lastFlatIndexRef.current = event.payload.flat_index;
         setSessionNotice(null);
         if (event.state === "locked") {
@@ -124,7 +124,6 @@ export default function App() {
         setState(event.state);
         setVerse(event.payload);
         setIssueVerse(event.payload);
-        setConfidence(event.payload.confidence ?? 0);
         lastFlatIndexRef.current = event.payload.flat_index;
         break;
       case "correction":
@@ -223,6 +222,23 @@ export default function App() {
     }
   }, [status, recording]);
 
+  // "Preparing" spans the whole startup sequence: fetching the token,
+  // opening the WebSocket, and acquiring the microphone. It ends only
+  // once the mic is actually live (recording === true).
+  const preparing =
+    fetchingToken ||
+    pendingStart ||
+    (state !== "idle" && !recording);
+
+  useEffect(() => {
+    if (!preparing) {
+      setPreparingLong(false);
+      return;
+    }
+    const t = window.setTimeout(() => setPreparingLong(true), 4000);
+    return () => clearTimeout(t);
+  }, [preparing]);
+
   useEffect(() => () => stopCorrectionAudio(), [stopCorrectionAudio]);
 
   const handleToggle = useCallback(async () => {
@@ -235,7 +251,6 @@ export default function App() {
       isReconnectRef.current = false;
       setVerse(null);
       setIssueVerse(null);
-      setConfidence(0);
       setState("idle");
       setSessionNotice(null);
       setInferenceToken(null);
@@ -249,7 +264,6 @@ export default function App() {
       isReconnectRef.current = false;
       setVerse(null);
       setIssueVerse(null);
-      setConfidence(0);
       setState("idle");
       setSessionNotice(null);
       setPendingStart(true);
@@ -258,7 +272,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-cream textured flex items-center justify-center">
+      <div className="min-h-screen bg-cream flex items-center justify-center">
         <Loader2 size={32} className="animate-spin text-stone-500" />
       </div>
     );
@@ -271,7 +285,7 @@ export default function App() {
   const hasQuota = entitlement ? entitlement.total_remaining > 0 : false;
 
   return (
-    <div className="relative min-h-screen bg-cream textured flex flex-col">
+    <div className="relative min-h-screen bg-cream flex flex-col">
       <StatusToasts
         connectionStatus={status}
         backgroundNoise={backgroundNoise}
@@ -287,7 +301,10 @@ export default function App() {
             </div>
             <h1 className="text-lg font-bold text-stone-100 tracking-tight">Quran Hifz Aid</h1>
           </div>
-          <UserMenu entitlement={entitlement} />
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <UserMenu entitlement={entitlement} />
+          </div>
         </div>
       </header>
 
@@ -297,7 +314,6 @@ export default function App() {
         <VerseDisplay
           verse={issueVerse ?? verse}
           state={state}
-          confidence={confidence}
         />
 
         {error && (
@@ -313,16 +329,22 @@ export default function App() {
           </div>
         )}
 
-        {fetchingToken && (
+        {preparing && (
           <div className="flex items-center gap-2 text-stone-400 text-sm mt-4">
             <Loader2 size={16} className="animate-spin" />
-            Preparing session...
+            {preparingLong
+              ? "Still preparing — check your microphone permissions..."
+              : fetchingToken
+                ? "Preparing session..."
+                : status !== "connected"
+                  ? "Connecting to server..."
+                  : "Enabling microphone..."}
           </div>
         )}
 
         <button
           onClick={handleToggle}
-          disabled={!hasQuota || fetchingToken}
+          disabled={!hasQuota || preparing}
           className={`mt-8 flex items-center gap-3 px-8 py-4 rounded-full text-lg font-semibold shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${
             recording
               ? "bg-red-500 hover:bg-red-600 text-white shadow-red-900/50"

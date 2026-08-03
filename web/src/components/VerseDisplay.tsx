@@ -4,10 +4,9 @@ import type { VersePayload } from "../types";
 interface Props {
   verse: VersePayload | null;
   state: string;
-  confidence: number;
 }
 
-export function VerseDisplay({ verse, state, confidence }: Props) {
+export function VerseDisplay({ verse, state }: Props) {
   const words = useMemo(() => {
     if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
@@ -87,11 +86,6 @@ export function VerseDisplay({ verse, state, confidence }: Props) {
           {state === "correcting" && "تصحيح التلاوة..."}
           {state === "lost" && "فقد التتبع - يعيد البحث"}
         </span>
-        {confidence > 0 && state === "locked" && (
-          <span className="text-stone-400">
-            {(confidence * 100).toFixed(0)}%
-          </span>
-        )}
       </div>
     </div>
   );

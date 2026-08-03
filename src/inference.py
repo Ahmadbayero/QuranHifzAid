@@ -30,7 +30,7 @@ class AudioJob:
 @dataclass
 class StreamingConfig:
     sample_rate: int = 16000
-    window_seconds: float = 6.0  # Each ASR job looks at up to the last 6 seconds of audio.
+    window_seconds: float = 8.0  # Each ASR job looks at up to the last 6 seconds of audio.
     stride_seconds: float = 0.8 # While the user is speaking, the system emits a new partial ASR job about every 0.8 seconds.
     vad_onset: float = 0.5      # Frame speech probability at/above this opens or continues speech.
     vad_offset: float = 0.35    # Frame speech probability below this counts toward closing silence.
@@ -134,7 +134,11 @@ class InferenceSession:
         self.correction_position: int | None = None
         self.last_position: int | None = None
         self.furthest_position: int | None = None
-        self._correction_buf: list[str] = []
+        self._recent_heard: list[str] = []
+        self._correction_heard: list[str] = []
+        self._repeat_correction_pos: int | None = None
+        self._repeat_correction_count = 0
+        self._repeat_correction_words = 3
 
     def start(self, epoch: int, resume_position: int | None = None) -> list[SessionEvent]:
         self.epoch = epoch
@@ -142,6 +146,10 @@ class InferenceSession:
         self.state = SessionState.LISTENING
         self.stabilizer.reset()
         self.correction_position = None
+        self._recent_heard = []
+        self._correction_heard = []
+        self._repeat_correction_pos = None
+        self._repeat_correction_count = 0
         if resume_position is not None and 0 <= resume_position < len(self.index):
             self.tracker.reset()
             self.tracker.pos = resume_position
@@ -153,7 +161,6 @@ class InferenceSession:
         self.tracker.reset()
         self.last_position = None
         self.furthest_position = None
-        self._correction_buf.clear()
         return [self._event(MessageType.STATE, {"detail": "listening"})]
 
     def stop(self) -> list[SessionEvent]:
@@ -165,22 +172,15 @@ class InferenceSession:
             return []
         normalized = normalize_words(text)
         if self.state == SessionState.CORRECTING:
-            if normalized:
-                self._correction_buf.extend(normalized)
+            # Keep the user's recitation on record while correction audio plays:
+            # if they recite through it, we re-anchor on correction_ended.
+            self._correction_heard = (self._correction_heard + normalized)[-20:]
             return []
         stable = self.stabilizer.update(normalized, final=final)
         if final:
             self.stabilizer.reset()
         if not stable:
             if final:
-                if not self.tracker.locked and self.last_position is not None:
-                    if self.tracker.reanchor(normalized, self.last_position):
-                        self.state = SessionState.LOCKED
-                        self._remember_position(self.tracker.pos)
-                        return [self._tracker_event(MessageType.POSITION, Event(
-                            EventType.LOCKED, self.tracker.pos,
-                            detail="re-anchored", confidence=self.tracker.confidence,
-                        ))]
                 redetected, handled = self._attempt_redetect_from_final(normalized)
                 if handled:
                     return redetected
@@ -193,6 +193,7 @@ class InferenceSession:
         prev_state = self.state
         prev_last = self.last_position
         prev_furthest = self.furthest_position
+        self._recent_heard = (self._recent_heard + stable)[-20:]
         tracker_events = self.tracker.feed_words(stable)
         events = self._translate(tracker_events)
         lock_event = next((event for event in tracker_events if event.type == EventType.LOCKED), None)
@@ -207,16 +208,6 @@ class InferenceSession:
                 self.state = prev_state
                 return self._jump_blocked_events()
             self._remember_position(new_pos)
-        if final and self.tracker.locked and self.tracker.unmatched_streak >= 3 \
-                and not any(e.type == MessageType.CONFIRMED_MISTAKE for e in events) \
-                and not any(e.type == MessageType.CORRECTION for e in events):
-            if self.tracker.reanchor(stable, prev_pos):
-                self.state = SessionState.LOCKED
-                self._remember_position(self.tracker.pos)
-                return [self._tracker_event(MessageType.POSITION, Event(
-                    EventType.ADVANCED, self.tracker.pos,
-                    detail="re-anchored", confidence=self.tracker.confidence,
-                ))]
         has_correction = any(event.type == MessageType.CORRECTION for event in events)
         if final and not any(event.type == MessageType.POSITION for event in events):
             if has_correction:
@@ -228,14 +219,6 @@ class InferenceSession:
                 if handled:
                     return redetected
             else:
-                if not self.tracker.locked and self.last_position is not None:
-                    if self.tracker.reanchor(normalized, self.last_position):
-                        self.state = SessionState.LOCKED
-                        self._remember_position(self.tracker.pos)
-                        return [self._tracker_event(MessageType.POSITION, Event(
-                            EventType.LOCKED, self.tracker.pos,
-                            detail="re-anchored", confidence=self.tracker.confidence,
-                        ))]
                 redetected, handled = self._attempt_redetect_from_final(normalized)
                 if handled:
                     return redetected
@@ -251,21 +234,32 @@ class InferenceSession:
         if epoch != self.epoch or self.state != SessionState.CORRECTING:
             return []
         self.stabilizer.reset()
+        heard = self._correction_heard
+        self._correction_heard = []
+        anchor_candidates = [p for p in (self.last_position, self.correction_position) if p is not None]
+        if heard and anchor_candidates:
+            event = self.tracker.reanchor(heard, min(anchor_candidates))
+            if event is not None:
+                self._repeat_correction_pos = None
+                self._repeat_correction_count = 0
+                return self._translate([event])
         self.tracker.correction_completed()
-        buf = self._correction_buf
-        self._correction_buf = []
-        ref = self.tracker.pos if self.tracker.pos >= 0 else (self.last_position or 0)
-        if buf and self.tracker.reanchor(buf, ref):
+        if self.correction_position is not None and self._repeat_correction_count >= 2:
+            # Escape hatch: the same correction was already issued twice — move
+            # on past the corrected words instead of looping on them.
+            self.tracker.pos = min(len(self.index), self.correction_position + self._repeat_correction_words)
+            self.tracker.locked = True
             self.state = SessionState.LOCKED
-            self._remember_position(self.tracker.pos)
-            return [
-                self._event(MessageType.STATE, {"detail": "tracking"}),
-                self._tracker_event(MessageType.POSITION, Event(
-                    EventType.ADVANCED, self.tracker.pos,
-                    detail="re-anchored after correction",
-                    confidence=self.tracker.confidence,
-                )),
-            ]
+            self._repeat_correction_pos = None
+            self._repeat_correction_count = 0
+            events = self._translate([Event(
+                EventType.ADVANCED,
+                self.tracker.pos,
+                detail="moved past repeated correction",
+                confidence=self.tracker.confidence,
+            )])
+            events.append(self._event(MessageType.STATE, {"detail": "tracking"}))
+            return events
         self.state = SessionState.LOCKED if self.tracker.locked else SessionState.LISTENING
         return [self._event(MessageType.STATE, {"detail": "tracking"})]
 
@@ -285,6 +279,7 @@ class InferenceSession:
             elif event.type == EventType.MISTAKE:
                 self.state = SessionState.CORRECTING
                 self.correction_position = event.flat_idx
+                self._note_correction(event.flat_idx, len(event.expected))
                 self._remember_position(event.flat_idx)
                 result.append(self._tracker_event(MessageType.CONFIRMED_MISTAKE, event))
                 result.append(self._correction_event(event))
@@ -293,6 +288,7 @@ class InferenceSession:
                 skipped_start = max(0, event.flat_idx - len(event.expected) - len(event.heard))
                 self.state = SessionState.CORRECTING
                 self.correction_position = skipped_start
+                self._note_correction(skipped_start, len(event.expected))
                 self._remember_position(skipped_start)
                 result.append(self._tracker_event(MessageType.CONFIRMED_MISTAKE, Event(
                     EventType.MISTAKE,
@@ -325,6 +321,14 @@ class InferenceSession:
         )
         return self._event(message_type, payload)
 
+    def _note_correction(self, flat_idx: int, word_count: int) -> None:
+        if flat_idx == self._repeat_correction_pos:
+            self._repeat_correction_count += 1
+        else:
+            self._repeat_correction_pos = flat_idx
+            self._repeat_correction_count = 1
+        self._repeat_correction_words = max(1, word_count)
+
     def _remember_position(self, flat_idx: int) -> None:
         bounded = min(max(flat_idx, 0), len(self.index) - 1)
         self.last_position = bounded
@@ -332,6 +336,13 @@ class InferenceSession:
             self.furthest_position = bounded
         else:
             self.furthest_position = max(self.furthest_position, bounded)
+        if (
+            self._repeat_correction_pos is not None
+            and bounded > self._repeat_correction_pos + self._repeat_correction_words
+        ):
+            # Real progress past the corrected words — the loop is broken.
+            self._repeat_correction_pos = None
+            self._repeat_correction_count = 0
 
     def _candidate_within_session_window(self, candidate_pos: int, word_count: int) -> bool:
         if self.furthest_position is None:
@@ -345,6 +356,14 @@ class InferenceSession:
     def _attempt_redetect_from_final(self, words: list[str], min_confidence: float = 0.0) -> tuple[list[SessionEvent], bool]:
         if not words:
             return [], False
+        if not self.tracker.locked and self.last_position is not None:
+            # LOST recovery: re-anchor locally near the last known position
+            # before considering a global re-detect.
+            heard = (self._recent_heard + words)[-Tracker.REANCHOR_WORDS:]
+            event = self.tracker.reanchor(heard, self.last_position)
+            if event is not None:
+                self.stabilizer.reset()
+                return self._translate([event]), True
         fresh_tracker = Tracker(self.index)
         tracker_events = fresh_tracker.feed_words(words)
         if not fresh_tracker.locked:
@@ -396,19 +415,7 @@ class InferenceSession:
                 "audio_url": _correction_audio_url(payload['surah'], payload['ayah'], payload['word_index']),
             }
         )
-        self._set_correction_clip_end(payload['surah'], payload['ayah'], payload['word_index'], correction_idx)
         return self._event(MessageType.CORRECTION, payload)
-
-    def _set_correction_clip_end(self, surah: int, ayah: int, word_index: int, correction_idx: int) -> None:
-        """Tell the tracker how far the correction clip extends so the escape
-        hatch skips only the clip's words, not the whole ayah."""
-        from r2 import correction_clip_word_range
-        rng = correction_clip_word_range(surah, ayah, word_index)
-        if rng is not None:
-            ayah_start = self.index.ayah_start_flat_idx(correction_idx)
-            self.tracker._correction_clip_end = ayah_start + rng[1] + 1  # +1 to land past the last word
-        else:
-            self.tracker._correction_clip_end = self.index.ayah_end_flat_idx(correction_idx)
 
     def _event(self, message_type: MessageType, payload: dict) -> SessionEvent:
         self.sequence += 1
