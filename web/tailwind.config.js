@@ -28,9 +28,19 @@ export default {
           "0%": { opacity: "0", transform: "translateY(-8px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
+        fadeUp: {
+          "0%": { opacity: "0", transform: "translateY(16px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        fadeIn: {
+          "0%": { opacity: "0" },
+          "100%": { opacity: "1" },
+        },
       },
       animation: {
         "slide-down": "slideDown 0.3s ease-out",
+        "fade-up": "fadeUp 0.45s ease-out both",
+        "fade-in": "fadeIn 0.4s ease-out both",
       },
     },
   },

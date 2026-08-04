@@ -40,7 +40,7 @@ export function SubscriptionBar({ entitlement }: { entitlement: Entitlement | nu
             <button
               onClick={() => handleCheckout("yearly")}
               disabled={busy}
-              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-700 text-white font-medium hover:bg-stone-600 transition-colors disabled:opacity-50"
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-800 text-stone-100 font-medium border border-stone-700 hover:bg-stone-700 transition-colors disabled:opacity-50"
             >
               {busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />}
               Yearly — $89.99

@@ -1,0 +1,377 @@
+// Lightweight i18n: detects device language once at load.
+// Default: English. Switches to Arabic when the browser/OS language is Arabic.
+// Quran verses (Arabic text shown for religious content) are always Arabic
+// regardless of locale — only UI chrome is translated.
+
+export type Locale = "en" | "ar";
+
+function detectLocale(): Locale {
+  if (typeof navigator === "undefined") return "en";
+  const lang = (navigator.language || navigator.languages?.[0] || "en").toLowerCase();
+  return lang.startsWith("ar") ? "ar" : "en";
+}
+
+export const locale: Locale = detectLocale();
+export const isRTL = locale === "ar";
+
+// --- Translation dictionaries -------------------------------------------------
+
+const en = {
+  app: {
+    sessionJumpBlocked: "To jump to a distant position, stop the session and start a new one.",
+    stop: "Stop",
+    startReciting: "Start reciting",
+    preparingLong: "Still preparing — microphone permissions...",
+    preparingSession: "Preparing session...",
+    connecting: "Connecting to server...",
+    enablingMic: "Enabling microphone...",
+    quotaExhaustedMessage:
+      "Your minutes ran out during the session. Add hours or subscribe to keep reciting.",
+  },
+  verse: {
+    startRecitingHint: "Start reciting and your position will be detected automatically",
+    nextVerse: "Next verse",
+  },
+  state: {
+    idle: "Idle",
+    listening: "Listening...",
+    detecting: "Locating position...",
+    locked: "Tracking",
+    correcting: "Correcting recitation...",
+    lost: "Tracking lost — searching again",
+  },
+  onboarding: {
+    continue: "Continue",
+    welcome: {
+      subtitle:
+        "Your personal companion for {hifz} and {murajiah} — recite from memory, and we'll listen and catch your mistakes in real time.",
+      hifz: "Hifz",
+      murajiah: "Muraji'ah",
+      liveListening: "Live listening",
+      mistakeDetection: "Mistake detection",
+      aiReciter: "AI reciter",
+      beginJourney: "Begin the journey",
+      haveAccount: "I already have an account — sign in",
+    },
+    survey: {
+      hifz: {
+        question: "Have you memorized any of the Qur'an?",
+        note: 'Allah says: "وَلَقَدْ يَسَّرْنَا ٱلْقُرْءَانَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍۢ" — Surah Al-Qamar (54:17)',
+        options: {
+          all: { label: "Yes — the entire Qur'an", sub: "Alhamdulillah, may Allah preserve it in your heart" },
+          part: { label: "Yes — parts of it", sub: "Juz' 'Amma, some surahs, or more" },
+          none: { label: "Not yet — but I want to", sub: "Every hafidh started with a single verse" },
+        },
+      },
+      murajiah: {
+        question: "How is your Muraji'ah (revision) going?",
+        note: 'The Prophet ﷺ said: "Keep refreshing your knowledge of the Qur\'an — for it escapes from memory more quickly than camels do from their ties." — Bukhari & Muslim',
+        options: {
+          struggle: { label: "I struggle to stay consistent", sub: "Life gets busy, and revision slips away" },
+          sometimes: { label: "I revise sometimes", sub: "But without a real system or accountability" },
+          steady: { label: "Alhamdulillah, it's steady", sub: "And I want to make it even stronger" },
+        },
+      },
+      qiyam: {
+        question: "Do you stand in Qiyam al-Layl (night prayer)?",
+        note: 'The Prophet ﷺ said: "The best prayer after the obligatory prayer is the night prayer." — Sahih Muslim',
+        options: {
+          regular: { label: "Regularly", sub: "May Allah increase you in light" },
+          sometimes: { label: "Sometimes", sub: "When I can find the strength" },
+          not_yet: { label: "Not yet", sub: "But reciting well at night is a dream of mine" },
+        },
+      },
+    },
+    hadith: {
+      title: "A sobering reminder",
+      camel: {
+        text: 'The parable of the companion of the Qur\'an is that of the owner of hobbled camels: {strong}if he keeps hold of them, he keeps them — but if he lets them loose, they escape.{/strong}',
+        source: "Sahih al-Bukhari 5031 · Sahih Muslim 789",
+      },
+      forgetting: {
+        text: 'The Qur\'an will say: {strong}"O Lord, I deprived him of his sleep at night, so let me intercede for him."{/strong} Then its intercession will be accepted.',
+        source: "Musnad Ahmad 6626",
+      },
+      conclusion: "Memorizing is only half the journey. {strong}Protecting what you memorized is the other half.{/strong}",
+      cta: "I want to protect my hifz",
+    },
+    pitch: {
+      title: "Never revise alone again",
+      subtitle:
+        "No teacher available at 2 AM? No problem. Recite from memory — we follow every verse, catch every mistake, and play you the correct recitation.",
+      features: {
+        recite: { title: "Recite from memory", desc: "Press one button and start reciting anywhere in the Qur'an." },
+        listen: { title: "We listen verse by verse", desc: "Real-time AI follows your recitation and locks onto your position." },
+        mistakes: { title: "Mistakes caught instantly", desc: "Hear the correct recitation the moment you stumble or forget." },
+        night: { title: "Perfect for the night prayer", desc: "Solidify your hifz in the blessed hours of Qiyam al-Layl." },
+      },
+      cta: "Sounds good — let's go",
+    },
+    chrome: {
+      title: "One quick step before you sign up",
+      inAppWarning:
+        "You're inside the Instagram browser — Google sign-in is blocked here. Open this page in Chrome (or Safari) to continue.",
+      normalHint:
+        "For the smoothest sign-in experience (especially with Google), we recommend opening this page in {chrome}.",
+      step1: "Copy the link below",
+      step2: "Tap the {menu} and choose \u201COpen in Chrome\u201D, or paste the link into Chrome / Safari",
+      step3: "Create your account and start reciting",
+      copyLink: "Copy link",
+      copied: "Link copied!",
+      ctaInApp: "Continue anyway",
+      ctaNormal: "Continue to sign up",
+    },
+  },
+  auth: {
+    signinSubtitle: "Sign in to continue",
+    signupSubtitle: "Create your account",
+    googleButton: "Continue with Google",
+    or: "OR",
+    email: "Email",
+    password: "Password",
+    signin: "Sign In",
+    signup: "Sign Up",
+    noAccount: "Don't have an account?",
+    haveAccount: "Already have an account?",
+    toggleSignup: "Sign up",
+    toggleSignin: "Sign in",
+    waitlistTitle: "Mobile app waitlist",
+    waitlistSub: "Notify me when the iOS & Android app launches",
+    confirmTitle: "Confirm your email",
+    confirmBody: "We sent a confirmation link to {email}. Please verify your email before signing in.",
+    backToSignin: "Back to sign in",
+    termsPrefix: "By continuing, you agree to our",
+    terms: "Terms of Service",
+    and: "and",
+    privacy: "Privacy Policy",
+  },
+  guide: {
+    title: "Welcome to Quran Hifz Aid",
+    intro: "A quick guide before you begin — two things to know.",
+    recapTitle: "What this app does",
+    recap1Title: "Recite from memory",
+    recap1Desc: "Press the button and recite — the app listens and follows you verse by verse.",
+    recap2Title: "Mistakes are caught instantly",
+    recap2Desc: "When you slip or forget, you'll hear the correct recitation right away.",
+    tipsTitle: "Two important tips",
+    tip1Title: "Let it lock on first",
+    tip1Desc: "Before putting your phone down, recite a few verses and wait until the status shows {tracking}. That means the app has locked onto your position and is following you.",
+    tip2Title: "Switching surah? Restart the session",
+    tip2Desc: "The app can't jump far mid-session. If you want to move to a different surah or part of the Qur'an, stop the session and start a fresh one.",
+    cta: "Got it — start reciting",
+  },
+};
+
+const ar: typeof en = {
+  app: {
+    sessionJumpBlocked: "للانتقال إلى موضع بعيد، أوقف الجلسة وابدأ جلسة جديدة.",
+    stop: "إيقاف",
+    startReciting: "ابدأ التلاوة",
+    preparingLong: "لا يزال قيد التحضير — تحقق من أذونات الميكروفون...",
+    preparingSession: "جارٍ تحضير الجلسة...",
+    connecting: "جارٍ الاتصال بالخادم...",
+    enablingMic: "جارٍ تفعيل الميكروفون...",
+    quotaExhaustedMessage: "نفدت دقائقك أثناء الجلسة. أضف ساعات أو اشترك لمواصلة التلاوة.",
+  },
+  verse: {
+    startRecitingHint: "ابدأ التلاوة وسيتم التعرف على الموضع تلقائياً",
+    nextVerse: "الآية التالية",
+  },
+  state: {
+    idle: "في الانتظار",
+    listening: "يستمع...",
+    detecting: "يبحث عن الموضع...",
+    locked: "قيد التتبع",
+    correcting: "تصحيح التلاوة...",
+    lost: "فقد التتبع — يعيد البحث",
+  },
+  onboarding: {
+    continue: "متابعة",
+    welcome: {
+      subtitle:
+        "رفيقك الشخصي في {hifz} و{murajiah} — اتلُ من حفظك، ونحن نستمع ونلتقط أخطاءك في الوقت الحقيقي.",
+      hifz: "الحفظ",
+      murajiah: "المراجعة",
+      liveListening: "استماع مباشر",
+      mistakeDetection: "كشف الأخطاء",
+      aiReciter: "قارئ ذكي",
+      beginJourney: "ابدأ الرحلة",
+      haveAccount: "لدي حساب بالفعل — تسجيل الدخول",
+    },
+    survey: {
+      hifz: {
+        question: "هل حفظت شيئاً من القرآن؟",
+        note: 'يقول الله: "وَلَقَدْ يَسَّرْنَا الْقُرْآنَ لِلذِّكْرِ فَهَلْ مِن مُّدَّكِرٍ" — سورة القمر (54:17)',
+        options: {
+          all: { label: "نعم — القرآن كاملاً", sub: "الحمد لله، حفظه الله في قلبك" },
+          part: { label: "نعم — أجزاء منه", sub: "جزء عمّ، بعض السور، أو أكثر" },
+          none: { label: "ليس بعد — ولكن أريد ذلك", sub: "كل حافظ بدأ بآية واحدة" },
+        },
+      },
+      murajiah: {
+        question: "كيف تسير مراجعتك؟",
+        note: 'قال النبي ﷺ: "تَعَاهَدُوا هَذَا الْقُرْآنَ، فَوَالَّذِي نَفْسُ مُحَمَّدٍ بِيَدِهِ، لَهُوَ أَشَدُّ تَفَصِّيًا مِنَ الْإِبِلِ فِي عُقُلِهَا" — صحيح البخاري ٥٠٣٣',
+        options: {
+          struggle: { label: "أكافح للاستمرار", sub: "تنشغل الحياة وتسرب المراجعة" },
+          sometimes: { label: "أراجع أحياناً", sub: "ولكن دون نظام حقيقي أو محاسبة" },
+          steady: { label: "الحمد لله، ثابتة", sub: "وأريد أن أجعلها أقوى" },
+        },
+      },
+      qiyam: {
+        question: "هل تُصلّي قيام الليل؟",
+        note: 'قال النبي ﷺ: "أَفْضَلُ الصَّلَاةِ بَعْدَ الْفَرِيضَةِ صَلَاةُ اللَّيْلِ" — صحيح مسلم',
+        options: {
+          regular: { label: "بانتظام", sub: "زادك الله نوراً" },
+          sometimes: { label: "أحياناً", sub: "حين أجد القوة" },
+          not_yet: { label: "ليس بعد", sub: "ولكن التلاوة في الليل حلمٌ لي" },
+        },
+      },
+    },
+    hadith: {
+      title: "تذكيرٌ رادِع",
+      camel: {
+        text: 'إِنَّمَا مَثَلُ صَاحِبِ الْقُرْآنِ كَمَثَلِ صَاحِبِ الْعِقَةِ الْمُعْقَلَةِ: {strong}إِنْ وَقَى عَلَيْهَا أَمْسَكَهَا، وَإِنْ أَرْسَلَهَا ذَهَبَتْ.{/strong}',
+        source: "صحيح البخاري 5031 · صحيح مسلم 789",
+      },
+      forgetting: {
+        text: 'يَقُولُ الْقُرْآنُ: {strong}«يَا رَبِّ، حَرَمْتُهُ نَوْمَهُ بِاللَّيْلِ، فَشَفِّعْنِي فِيهِ»{/strong}، فَيُشَفَّعُ.',
+        source: "مسند أحمد ٦٦٢٦",
+      },
+      conclusion: "حفظ القرآن نصف الطريق. {strong}وصون ما حفظت هو النصف الآخر.{/strong}",
+      cta: "أريد أن أصون حفظي",
+    },
+    pitch: {
+      title: "لا تراجع وحدك بعد اليوم",
+      subtitle:
+        "لا يوجد معلّم في الثانية فجراً؟ لا بأس. اتلُ من حفظك — نتابع كل آية، ونلتقط كل خطأ، ونشغّل لك التلاوة الصحيحة.",
+      features: {
+        recite: { title: "اتلُ من حفظك", desc: "اضغط زراً واحداً وابدأ التلاوة من أي موضع في القرآن." },
+        listen: { title: "نستمع آيةً بآية", desc: "ذكاءٌ اصطناعي يتابع تلاوتك في الوقت الحقيقي ويثبّت موضعك." },
+        mistakes: { title: "أخطاء تُلتقط فوراً", desc: "اسمع التلاوة الصحيحة لحظة تعثّرك أو نسيانك." },
+        night: { title: "مثالي لقيام الليل", desc: "ثبّت حفظك في ساعات قيام الليل المباركة." },
+      },
+      cta: "جيد — لنبدأ",
+    },
+    chrome: {
+      title: "خطوة سريعة قبل التسجيل",
+      inAppWarning:
+        "أنت داخل متصفح إنستغرام — تسجيل الدخول عبر جوجل محظور هنا. افتح هذه الصفحة في كروم (أو سفاري) للمتابعة.",
+      normalHint: "لتجربة تسجيل دخول أسلس (خصوصاً مع جوجل)، ننصح بفتح هذه الصفحة في {chrome}.",
+      step1: "انسخ الرابط أدناه",
+      step2: "اضغط على {menu} واختر \u201Cفتح في كروم\u201D، أو الصق الرابط في كروم / سفاري",
+      step3: "أنشئ حسابك وابدأ التلاوة",
+      copyLink: "نسخ الرابط",
+      copied: "تم نسخ الرابط!",
+      ctaInApp: "المتابعة على أي حال",
+      ctaNormal: "المتابعة إلى التسجيل",
+    },
+  },
+  auth: {
+    signinSubtitle: "سجّل الدخول للمتابعة",
+    signupSubtitle: "أنشئ حسابك",
+    googleButton: "المتابعة عبر جوجل",
+    or: "أو",
+    email: "البريد الإلكتروني",
+    password: "كلمة المرور",
+    signin: "تسجيل الدخول",
+    signup: "إنشاء حساب",
+    noAccount: "ليس لديك حساب؟",
+    haveAccount: "لديك حساب بالفعل؟",
+    toggleSignup: "أنشئ حساباً",
+    toggleSignin: "سجّل الدخول",
+    waitlistTitle: "قائمة انتظار تطبيق الجوال",
+    waitlistSub: "أعلمني عند إطلاق تطبيق iOS و Android",
+    confirmTitle: "أكّد بريدك الإلكتروني",
+    confirmBody: "أرسلنا رابط تأكيد إلى {email}. يرجى التحقق من بريدك قبل تسجيل الدخول.",
+    backToSignin: "العودة لتسجيل الدخول",
+    termsPrefix: "بالمتابعة، فإنك توافق على",
+    terms: "شروط الخدمة",
+    and: "و",
+    privacy: "سياسة الخصوصية",
+  },
+  guide: {
+    title: "مرحباً بك في مساعد حفظ القرآن",
+    intro: "دليلٌ سريع قبل أن تبدأ — أمران يجب أن تعرفهما.",
+    recapTitle: "ماذا يفعل هذا التطبيق",
+    recap1Title: "اتلُ من حفظك",
+    recap1Desc: "اضغط الزر واتلُ — يستمع التطبيق ويتبعك آيةً بآية.",
+    recap2Title: "الأخطاء تُلتقط فوراً",
+    recap2Desc: "حين تعثر أو تنسى، ستسمع التلاوة الصحيحة في الحال.",
+    tipsTitle: "نصيحتان مهمّتان",
+    tip1Title: "دعه يثبّت الموضع أولاً",
+    tip1Desc: "قبل أن تضع هاتفك، اتلِ بعض الآيات وانتظر حتى تظهر الحالة {tracking}. ذلك يعني أن التطبيق ثبّت موضعك ويتبعك.",
+    tip2Title: "تريد تغيير السورة؟ أعد الجلسة",
+    tip2Desc: "لا يستطيع التطبيق القفز بعيداً في أثناء الجلسة. إذا أردت الانتقال إلى سورة أو جزء آخر، أوقف الجلسة وابدأ جلسة جديدة.",
+    cta: "فهمت — ابدأ التلاوة",
+  },
+};
+
+const dictionaries: Record<Locale, typeof en> = { en, ar };
+
+// --- Resolver -----------------------------------------------------------------
+
+type Path = readonly (string | number)[];
+
+function resolve(obj: unknown, path: Path): unknown {
+  return path.reduce<unknown>((acc, key) => {
+    if (acc && typeof acc === "object" && key in (acc as Record<string, unknown>)) {
+      return (acc as Record<string, unknown>)[key as string];
+    }
+    return undefined;
+  }, obj);
+}
+
+// Replaces {placeholder} tokens and {strong}...{/strong} emphasis spans.
+function interpolate(
+  template: string,
+  vars?: Record<string, string>,
+): { text: string; emphasis: boolean }[] {
+  const parts: { text: string; emphasis: boolean }[] = [];
+  let emphasis = false;
+  // Split on {strong}, {/strong}, and {var} tokens.
+  const tokenRe = /\{(\/?strong|[a-zA-Z_]+)\}/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRe.exec(template)) !== null) {
+    if (match.index > last) {
+      parts.push({ text: template.slice(last, match.index), emphasis });
+    }
+    const token = match[1];
+    if (token === "strong") {
+      emphasis = true;
+    } else if (token === "/strong") {
+      emphasis = false;
+    } else if (vars && token in vars) {
+      parts.push({ text: vars[token] ?? "", emphasis });
+    } else {
+      parts.push({ text: match[0], emphasis });
+    }
+    last = tokenRe.lastIndex;
+  }
+  if (last < template.length) {
+    parts.push({ text: template.slice(last), emphasis });
+  }
+  return parts;
+}
+
+export interface InterpolatedPart {
+  text: string;
+  emphasis: boolean;
+}
+
+export function tParts(path: Path, vars?: Record<string, string>): InterpolatedPart[] {
+  const value = resolve(dictionaries[locale], path);
+  if (typeof value !== "string") {
+    if (import.meta.env.DEV) {
+      console.warn(`[i18n] missing key: ${path.join(".")}`);
+    }
+    return [{ text: path.join("."), emphasis: false }];
+  }
+  return interpolate(value, vars);
+}
+
+export function t(path: Path, vars?: Record<string, string>): string {
+  return tParts(path, vars)
+    .map((p) => p.text)
+    .join("");
+}

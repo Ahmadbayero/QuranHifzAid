@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from api.config import settings
 from api.auth import verify_internal_bearer, verify_supabase_jwt, get_user_id
-from api.entitlements import get_remaining_seconds, request_inference_session, record_usage_for_session
+from api.entitlements import get_remaining_seconds, request_inference_session, record_usage_for_session, add_purchased_seconds
 from api.billing import create_checkout, get_dodo
 from dodopayments import AuthenticationError as DodoAuthError, APIConnectionError as DodoConnError, APIStatusError
 from api.supabase_client import get_supabase
@@ -24,7 +24,8 @@ app.add_middleware(
 
 
 class CheckoutRequest(BaseModel):
-    plan: str  # "monthly" or "yearly"
+    plan: str  # "monthly", "yearly" or "topup"
+    hours: int = 0
 
 
 class UsageReport(BaseModel):
@@ -72,12 +73,14 @@ async def report_usage(report: UsageReport, _: None = Depends(verify_internal_be
 
 @app.post("/api/billing/checkout")
 async def create_billing_checkout(req: CheckoutRequest, claims: dict = Depends(verify_supabase_jwt)):
-    if req.plan not in ("monthly", "yearly"):
-        raise HTTPException(status_code=400, detail="plan must be 'monthly' or 'yearly'")
+    if req.plan not in ("monthly", "yearly", "topup"):
+        raise HTTPException(status_code=400, detail="plan must be 'monthly', 'yearly' or 'topup'")
+    if req.plan == "topup" and not 1 <= req.hours <= 100:
+        raise HTTPException(status_code=400, detail="hours must be between 1 and 100")
     user_id = get_user_id(claims)
     email = claims.get("email", "")
     try:
-        result = create_checkout(user_id, email, req.plan)
+        result = create_checkout(user_id, email, req.plan, req.hours)
     except DodoAuthError:
         raise HTTPException(status_code=502, detail="Payment provider rejected credentials. Check Dodo API key.")
     except DodoConnError:
@@ -152,6 +155,36 @@ async def dodo_webhook(request: Request):
             if sub_id:
                 sb.table("subscriptions").update({"status": "on_hold"}).eq("dodo_subscription_id", sub_id).execute()
                 logger.info("Webhook: payment.failed for %s", sub_id)
+
+        elif event_type == "payment.succeeded":
+            metadata = getattr(data, "metadata", None) or {}
+            if isinstance(metadata, dict) and metadata.get("type") == "topup":
+                payment_id = getattr(data, "payment_id", "") or getattr(data, "id", "")
+                try:
+                    hours = int(metadata.get("hours", 0) or 0)
+                except (TypeError, ValueError):
+                    hours = 0
+                uid = metadata.get("user_id", "")
+                if not payment_id or hours <= 0:
+                    logger.warning("Webhook: malformed topup payment (payment_id=%s hours=%s)", payment_id, hours)
+                else:
+                    existing = sb.table("topups").select("payment_id").eq("payment_id", payment_id).execute()
+                    if existing.data:
+                        logger.info("Webhook: topup %s already processed", payment_id)
+                    else:
+                        if not uid:
+                            customer = getattr(data, "customer", None)
+                            customer_email = getattr(customer, "email", "") if customer else ""
+                            user_lookup = sb.table("profiles").select("user_id").eq("email", customer_email).execute()
+                            uid = user_lookup.data[0]["user_id"] if user_lookup.data else ""
+                        if uid:
+                            sb.table("topups").insert({"payment_id": payment_id, "user_id": uid, "hours": hours}).execute()
+                            add_purchased_seconds(uid, hours * 3600)
+                            logger.info("Webhook: credited %d hours to user %s (payment %s)", hours, uid, payment_id)
+                        else:
+                            logger.warning("Webhook: no user found for topup payment %s", payment_id)
+            else:
+                logger.info("Webhook: payment.succeeded (not a topup)")
 
         else:
             logger.info("Webhook: unhandled event type %s", event_type)

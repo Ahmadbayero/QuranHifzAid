@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Clock, CreditCard, Crown, Loader2, Sparkles, X } from "lucide-react";
+import { Check, Clock, CreditCard, Crown, Loader2, Sparkles, Timer, X } from "lucide-react";
 import { createCheckout, type Entitlement } from "../lib/api";
 
 function formatMinutes(seconds: number): string {
@@ -43,14 +43,20 @@ const PLANS: PlanOption[] = [
   },
 ];
 
+const TOPUP_HOUR_OPTIONS = [1, 2, 5, 10];
+
 export function SubscriptionModal({
   entitlement,
   onClose,
+  message,
 }: {
   entitlement: Entitlement | null;
   onClose: () => void;
+  message?: string;
 }) {
   const [busyPlan, setBusyPlan] = useState<"monthly" | "yearly" | null>(null);
+  const [busyTopup, setBusyTopup] = useState(false);
+  const [topupHours, setTopupHours] = useState(2);
   const [error, setError] = useState<string | null>(null);
 
   const isFree = !entitlement || !entitlement.has_subscription;
@@ -64,6 +70,7 @@ export function SubscriptionModal({
   const remaining = entitlement ? formatMinutes(entitlement.total_remaining) : "—";
   const freeRemaining = entitlement ? formatMinutes(entitlement.free_remaining) : "—";
   const paidRemaining = entitlement ? formatMinutes(entitlement.paid_remaining) : "—";
+  const topupRemaining = entitlement ? formatMinutes(entitlement.topup_remaining ?? 0) : "—";
   const renewDate = formatPeriodEnd(entitlement?.period_end ?? null);
 
   const handleCheckout = async (plan: "monthly" | "yearly") => {
@@ -75,6 +82,18 @@ export function SubscriptionModal({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed");
       setBusyPlan(null);
+    }
+  };
+
+  const handleTopup = async () => {
+    setError(null);
+    setBusyTopup(true);
+    try {
+      const { checkout_url } = await createCheckout("topup", topupHours);
+      window.location.href = checkout_url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Checkout failed");
+      setBusyTopup(false);
     }
   };
 
@@ -106,6 +125,12 @@ export function SubscriptionModal({
           </button>
         </div>
 
+        {message && (
+          <div className="mt-4 rounded-2xl border border-amber-800/50 bg-amber-950/40 px-4 py-3 text-sm text-amber-300">
+            {message}
+          </div>
+        )}
+
         <div className="py-4 space-y-3">
           <div className="flex items-center justify-between rounded-2xl bg-stone-800/60 px-4 py-3">
             <span className="text-sm text-stone-400 flex items-center gap-2">
@@ -136,8 +161,8 @@ export function SubscriptionModal({
             </div>
           )}
 
-          {entitlement && (entitlement.free_remaining > 0 || entitlement.paid_remaining > 0) && (
-            <div className="flex gap-2 text-xs text-stone-500">
+          {entitlement && (entitlement.free_remaining > 0 || entitlement.paid_remaining > 0 || (entitlement.topup_remaining ?? 0) > 0) && (
+            <div className="flex flex-wrap gap-2 text-xs text-stone-500">
               {entitlement.free_remaining > 0 && (
                 <span className="rounded-full bg-stone-800 px-2.5 py-1">
                   Free: {freeRemaining}
@@ -148,8 +173,46 @@ export function SubscriptionModal({
                   Paid: {paidRemaining}
                 </span>
               )}
+              {(entitlement.topup_remaining ?? 0) > 0 && (
+                <span className="rounded-full bg-amber-900/40 text-amber-300 px-2.5 py-1">
+                  Purchased: {topupRemaining}
+                </span>
+              )}
             </div>
           )}
+        </div>
+
+        <div className="pt-2 border-t border-stone-700">
+          <div className="flex items-center gap-1.5 mb-3 text-stone-300 text-sm">
+            <Timer size={15} className="text-amber-400" />
+            <span>Extra hours — $1 per hour</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex gap-1.5">
+              {TOPUP_HOUR_OPTIONS.map((h) => (
+                <button
+                  key={h}
+                  onClick={() => setTopupHours(h)}
+                  disabled={busyTopup}
+                  className={`rounded-xl px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${
+                    topupHours === h
+                      ? "bg-amber-500 text-stone-900"
+                      : "bg-stone-800 text-stone-300 hover:bg-stone-700"
+                  }`}
+                >
+                  {h}h
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={handleTopup}
+              disabled={busyTopup || busyPlan !== null}
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-amber-500 text-stone-900 px-4 py-2 text-sm font-semibold hover:bg-amber-400 transition-colors disabled:opacity-50"
+            >
+              {busyTopup ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
+              {busyTopup ? "Redirecting..." : `Buy — $${topupHours}.00`}
+            </button>
+          </div>
         </div>
 
         {isFree ? (
@@ -171,7 +234,7 @@ export function SubscriptionModal({
                   }`}
                 >
                   {plan.badge && (
-                    <span className="absolute top-2 left-2 rounded-full bg-white/20 text-[10px] font-semibold px-2 py-0.5">
+                    <span className="absolute top-2 right-2 rounded-full bg-white/20 text-[10px] font-semibold px-2 py-0.5">
                       {plan.badge}
                     </span>
                   )}

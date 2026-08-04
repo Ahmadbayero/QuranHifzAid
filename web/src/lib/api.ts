@@ -6,6 +6,7 @@ const isNgrokApi = API_BASE.includes("ngrok-free.dev") || API_BASE.includes("ngr
 export interface Entitlement {
   free_remaining: number;
   paid_remaining: number;
+  topup_remaining: number;
   total_remaining: number;
   has_subscription: boolean;
   plan: string | null;
@@ -78,10 +79,13 @@ export function decodeJwtExp(token: string): number | null {
   }
 }
 
-export async function createCheckout(plan: "monthly" | "yearly"): Promise<CheckoutResponse> {
+export async function createCheckout(
+  plan: "monthly" | "yearly" | "topup",
+  hours?: number,
+): Promise<CheckoutResponse> {
   const res = await authFetch("/api/billing/checkout", {
     method: "POST",
-    body: JSON.stringify({ plan }),
+    body: JSON.stringify(hours ? { plan, hours } : { plan }),
   });
   return res.json();
 }

@@ -21,6 +21,7 @@ class Settings(BaseSettings):
 
     monthly_product_id: str = Field(default="", validation_alias=AliasChoices("monthly_product_id", "dodo_monthly_product_id"))
     yearly_product_id: str = Field(default="", validation_alias=AliasChoices("yearly_product_id", "dodo_yearly_product_id"))
+    hourly_product_id: str = Field(default="", validation_alias=AliasChoices("hourly_product_id", "dodo_hourly_product_id"))
 
     inference_token_secret: str = "change-me-in-production"
     inference_token_ttl_seconds: int = 60

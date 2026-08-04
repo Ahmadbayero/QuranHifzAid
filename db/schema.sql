@@ -6,6 +6,7 @@ create table if not exists public.profiles (
     user_id uuid primary key references auth.users(id) on delete cascade,
     email text default '',
     free_seconds_remaining int default 600,
+    purchased_seconds_remaining int default 0,
     created_at timestamptz default now()
 );
 
@@ -31,6 +32,15 @@ create table if not exists public.usage_ledger (
     seconds int not null,
     free_seconds int default 0,
     paid_seconds int default 0,
+    purchased_seconds int default 0,
+    created_at timestamptz default now()
+);
+
+-- topups: one-time "extra hours" purchases, keyed by payment for idempotency
+create table if not exists public.topups (
+    payment_id text primary key,
+    user_id uuid not null references public.profiles(user_id) on delete cascade,
+    hours int not null,
     created_at timestamptz default now()
 );
 
@@ -58,6 +68,7 @@ alter table public.profiles enable row level security;
 alter table public.subscriptions enable row level security;
 alter table public.usage_ledger enable row level security;
 alter table public.inference_sessions enable row level security;
+alter table public.topups enable row level security;
 
 create policy "Users read own profile" on public.profiles
     for select using (auth.uid() = user_id);
@@ -71,15 +82,20 @@ create policy "Users read own usage" on public.usage_ledger
 create policy "Users read own sessions" on public.inference_sessions
     for select using (auth.uid() = user_id);
 
--- Trigger: auto-create profile on new auth user
+create policy "Users read own topups" on public.topups
+    for select using (auth.uid() = user_id);
+
+-- Trigger: auto-create profile on new auth user.
+-- free_seconds_remaining comes from the column default above, so the trial
+-- allowance lives in exactly one place (the default), not in trigger code.
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
 as $$
 begin
-    insert into public.profiles (user_id, email, free_seconds_remaining)
-    values (new.id, new.email, 600)
+    insert into public.profiles (user_id, email)
+    values (new.id, new.email)
     on conflict (user_id) do nothing;
     return new;
 end;

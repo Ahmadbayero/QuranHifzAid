@@ -1,5 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 import type { VersePayload } from "../types";
+import { t, isRTL } from "../lib/i18n";
 
 interface Props {
   verse: VersePayload | null;
@@ -22,6 +23,18 @@ export function VerseDisplay({ verse, state }: Props) {
     correcting: "text-red-400",
     lost: "text-orange-400",
   };
+
+  const stateLabel = (() => {
+    switch (state) {
+      case "idle": return t(["state", "idle"]);
+      case "listening": return t(["state", "listening"]);
+      case "detecting": return t(["state", "detecting"]);
+      case "locked": return t(["state", "locked"]);
+      case "correcting": return t(["state", "correcting"]);
+      case "lost": return t(["state", "lost"]);
+      default: return state;
+    }
+  })();
 
   return (
     <div className="flex flex-col items-center gap-6 px-4 py-8 w-full">
@@ -57,19 +70,21 @@ export function VerseDisplay({ verse, state }: Props) {
             );
           })
         ) : (
-          <span className="text-stone-400 text-xl text-center block">
-            ابدأ التلاوة وسيتم التعرف على الموضع تلقائياً
+          <span className="text-stone-400 text-xl text-center block" dir={isRTL ? "rtl" : "ltr"}>
+            {t(["verse", "startRecitingHint"])}
           </span>
         )}
       </div>
 
       {verse?.next_verse && (
-        <div className="w-full max-w-3xl border-t border-stone-700 pt-5" dir="rtl" lang="ar">
+        <div className="w-full max-w-3xl border-t border-stone-700 pt-5" dir={isRTL ? "rtl" : "ltr"}>
           <p className="mb-2 text-sm font-medium text-stone-400">
-            الآية التالية — {verse.next_verse.surah_name} {verse.next_verse.surah}:{verse.next_verse.ayah}
+            {t(["verse", "nextVerse"])} — {verse.next_verse.surah_name} {verse.next_verse.surah}:{verse.next_verse.ayah}
           </p>
           <p
             className="text-right text-xl sm:text-2xl leading-loose text-stone-500 select-none"
+            dir="rtl"
+            lang="ar"
             style={{ fontFamily: "'Amiri Quran', 'Amiri', serif", filter: "blur(4px)" }}
           >
             {verse.next_verse.text}
@@ -78,13 +93,8 @@ export function VerseDisplay({ verse, state }: Props) {
       )}
 
       <div className="flex items-center gap-4 text-sm">
-        <span className={stateColors[state] ?? "text-stone-500"}>
-          {state === "idle" && "في الانتظار"}
-          {state === "listening" && "يستمع..."}
-          {state === "detecting" && "يبحث عن الموضع..."}
-          {state === "locked" && "متتبع"}
-          {state === "correcting" && "تصحيح التلاوة..."}
-          {state === "lost" && "فقد التتبع - يعيد البحث"}
+        <span className={stateColors[state] ?? "text-stone-500"} dir={isRTL ? "rtl" : "ltr"}>
+          {stateLabel}
         </span>
       </div>
     </div>

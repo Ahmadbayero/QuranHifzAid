@@ -56,18 +56,22 @@ def get_remaining_seconds(user_id: str, email: str | None = None) -> dict:
     sb = get_supabase()
     profile = _get_or_create_profile(user_id, email)
     free_remaining = profile.get("free_seconds_remaining", 0) if profile else 0
+    topup_remaining = profile.get("purchased_seconds_remaining", 0) if profile else 0
 
     sub = get_subscription(user_id)
     if sub:
         period_start, period_end = _current_quota_window()
-        used = 0
-        res = sb.table("usage_ledger").select("seconds").eq("user_id", user_id).gte("created_at", period_start).lt("created_at", period_end).execute()
-        used = sum(r["seconds"] for r in res.data) if res.data else 0
+        res = sb.table("usage_ledger").select("seconds,paid_seconds").eq("user_id", user_id).gte("created_at", period_start).lt("created_at", period_end).execute()
+        used = sum(
+            r["paid_seconds"] if r.get("paid_seconds") is not None else r["seconds"]
+            for r in res.data
+        ) if res.data else 0
         paid_remaining = max(0, settings.monthly_quota_seconds - used)
         return {
             "free_remaining": free_remaining,
             "paid_remaining": paid_remaining,
-            "total_remaining": free_remaining + paid_remaining,
+            "topup_remaining": topup_remaining,
+            "total_remaining": free_remaining + paid_remaining + topup_remaining,
             "has_subscription": True,
             "plan": sub.get("plan_code", "monthly"),
             "period_end": sub.get("current_period_end"),
@@ -76,7 +80,8 @@ def get_remaining_seconds(user_id: str, email: str | None = None) -> dict:
     return {
         "free_remaining": free_remaining,
         "paid_remaining": 0,
-        "total_remaining": free_remaining,
+        "topup_remaining": topup_remaining,
+        "total_remaining": free_remaining + topup_remaining,
         "has_subscription": False,
         "plan": None,
         "period_end": None,
@@ -114,13 +119,22 @@ def record_usage(user_id: str, session_id: str, seconds: int) -> dict:
     sb = get_supabase()
     entitlement = get_remaining_seconds(user_id)
     free_remaining = entitlement["free_remaining"]
+    paid_remaining = entitlement["paid_remaining"]
+    topup_remaining = entitlement["topup_remaining"]
 
     free_used = min(seconds, free_remaining)
-    paid_used = seconds - free_used
+    after_free = seconds - free_used
+    paid_used = min(after_free, paid_remaining)
+    topup_used = after_free - paid_used
 
     if free_used > 0:
         sb.table("profiles").update({
             "free_seconds_remaining": free_remaining - free_used
+        }).eq("user_id", user_id).execute()
+
+    if topup_used > 0:
+        sb.table("profiles").update({
+            "purchased_seconds_remaining": max(0, topup_remaining - topup_used)
         }).eq("user_id", user_id).execute()
 
     sb.table("usage_ledger").insert({
@@ -129,6 +143,7 @@ def record_usage(user_id: str, session_id: str, seconds: int) -> dict:
         "seconds": seconds,
         "free_seconds": free_used,
         "paid_seconds": paid_used,
+        "purchased_seconds": topup_used,
     }).execute()
 
     sb.table("inference_sessions").update({
@@ -137,6 +152,15 @@ def record_usage(user_id: str, session_id: str, seconds: int) -> dict:
     }).eq("session_id", session_id).execute()
 
     return get_remaining_seconds(user_id)
+
+
+def add_purchased_seconds(user_id: str, seconds: int) -> None:
+    sb = get_supabase()
+    res = sb.table("profiles").select("purchased_seconds_remaining").eq("user_id", user_id).execute()
+    current = res.data[0].get("purchased_seconds_remaining", 0) if res.data else 0
+    sb.table("profiles").update({
+        "purchased_seconds_remaining": (current or 0) + seconds
+    }).eq("user_id", user_id).execute()
 
 
 def record_usage_for_session(session_id: str, seconds: int) -> dict:

@@ -4,11 +4,16 @@ import { useWebSocket, useAudioCapture, useInternetQuality } from "./hooks/useWe
 import { VerseDisplay } from "./components/VerseDisplay";
 import { SubscriptionBar } from "./components/SubscriptionBar";
 import { AuthScreen } from "./components/AuthScreen";
+import { OnboardingFlow } from "./components/OnboardingFlow";
+import { AppLogo } from "./components/AppLogo";
+import { WelcomeGuideModal } from "./components/WelcomeGuideModal";
 import { StatusToasts } from "./components/StatusToasts";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { UserMenu } from "./components/UserMenu";
+import { SubscriptionModal } from "./components/SubscriptionModal";
 import { useAuth } from "./hooks/useAuth";
 import { getMe, requestInferenceSession, decodeJwtExp, type Entitlement } from "./lib/api";
+import { t } from "./lib/i18n";
 import type { ServerEvent, VersePayload } from "./types";
 
 function recordingStateEnabled(state: string) {
@@ -34,12 +39,18 @@ export default function App() {
   const [fetchingToken, setFetchingToken] = useState(false);
   const [pendingStart, setPendingStart] = useState(false);
   const [preparingLong, setPreparingLong] = useState(false);
+  const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
+  const [showWelcomeGuide, setShowWelcomeGuide] = useState(false);
+  const [onboardingDone, setOnboardingDone] = useState(
+    () => localStorage.getItem("qha_onboarding_done") === "1",
+  );
   const lastEpochRef = useRef(0);
   const lastFlatIndexRef = useRef<number | null>(null);
   const isReconnectRef = useRef(false);
   const refreshTimerRef = useRef<number>(0);
   const correctionAudioRef = useRef<HTMLAudioElement | null>(null);
   const sendControlRef = useRef<(action: string, ep?: number, resumePosition?: number) => void>(() => {});
+  const stopCaptureRef = useRef<() => void>(() => {});
   const sessionChecksEnabled = fetchingToken || pendingStart || state !== "idle";
   const internetQuality = useInternetQuality(INFERENCE_API_BASE, sessionChecksEnabled);
 
@@ -57,6 +68,46 @@ export default function App() {
       setPendingStart(false);
     }
   }, [user]);
+
+  // Show the welcome guide once per user when they first reach the homescreen.
+  useEffect(() => {
+    if (!user) return;
+    const key = `qha_guide_done_${user.id}`;
+    if (!localStorage.getItem(key)) {
+      setShowWelcomeGuide(true);
+    }
+  }, [user]);
+
+  // Returning from a successful checkout: refresh the balance and strip the param.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("billing") === "success") {
+      getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
+      setShowSubscriptionModal(false);
+      params.delete("billing");
+      const query = params.toString();
+      window.history.replaceState(null, "", query ? `?${query}` : window.location.pathname);
+    }
+  }, []);
+
+  // Quota ran out mid-session (server closed the socket) or the token refresh
+  // was rejected with no_quota: stop everything and prompt for more minutes.
+  const handleQuotaExhausted = useCallback(() => {
+    stopCorrectionAudio();
+    stopCaptureRef.current();
+    sendControlRef.current("stop");
+    lastEpochRef.current = 0;
+    lastFlatIndexRef.current = null;
+    isReconnectRef.current = false;
+    setVerse(null);
+    setIssueVerse(null);
+    setState("idle");
+    setSessionNotice(null);
+    setInferenceToken(null);
+    setPendingStart(false);
+    setShowSubscriptionModal(true);
+    getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
+  }, [stopCorrectionAudio]);
 
   const playCorrectionAudio = useCallback((event: ServerEvent) => {
     const correctionUrl = resolveCorrectionAudioUrl(event.payload.audio_url);
@@ -133,15 +184,19 @@ export default function App() {
         playCorrectionAudio(event);
         break;
       case "error":
+        if (event.payload.detail === "Session quota exhausted") {
+          handleQuotaExhausted();
+          break;
+        }
         console.error("Server error:", event.payload.detail);
         if (event.payload.detail === "session_jump_blocked") {
-          setSessionNotice("للاِنتقال إلى موضع بعيد، أوقف الجلسة وابدأ جلسة جديدة.");
+          setSessionNotice(t(["app", "sessionJumpBlocked"]));
         } else if (event.payload.detail) {
           setSessionNotice(event.payload.detail);
         }
         break;
     }
-  }, [playCorrectionAudio, stopCorrectionAudio]);
+  }, [playCorrectionAudio, stopCorrectionAudio, handleQuotaExhausted]);
 
   const refreshInferenceToken = useCallback(async (): Promise<string | null> => {
     setFetchingToken(true);
@@ -153,12 +208,16 @@ export default function App() {
         return result.token;
       }
     } catch (err) {
-      console.error("Failed to obtain inference token:", err);
+      if (err instanceof Error && err.message === "no_quota") {
+        handleQuotaExhausted();
+      } else {
+        console.error("Failed to obtain inference token:", err);
+      }
     } finally {
       setFetchingToken(false);
     }
     return null;
-  }, []);
+  }, [handleQuotaExhausted]);
 
   const ensureInferenceToken = useCallback(async () => {
     if (inferenceToken) return inferenceToken;
@@ -195,6 +254,7 @@ export default function App() {
     status === "connected" && recordingStateEnabled(state),
     epoch,
   );
+  stopCaptureRef.current = stop;
 
   useEffect(() => {
     if (!pendingStart || status !== "connected") {
@@ -279,6 +339,16 @@ export default function App() {
   }
 
   if (!user) {
+    if (!onboardingDone) {
+      return (
+        <OnboardingFlow
+          onFinish={() => {
+            localStorage.setItem("qha_onboarding_done", "1");
+            setOnboardingDone(true);
+          }}
+        />
+      );
+    }
     return <AuthScreen />;
   }
 
@@ -296,10 +366,7 @@ export default function App() {
       <header className="sticky top-0 z-40 w-full bg-cream/80 backdrop-blur-md border-b border-stone-700/60 px-4 py-3">
         <div className="max-w-4xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold">
-              قرآن
-            </div>
-            <h1 className="text-lg font-bold text-stone-100 tracking-tight">Quran Hifz Aid</h1>
+            <AppLogo size={32} />
           </div>
           <div className="flex items-center gap-1">
             <ThemeToggle />
@@ -309,6 +376,26 @@ export default function App() {
       </header>
 
       {!hasQuota && <SubscriptionBar entitlement={entitlement} />}
+
+      {showSubscriptionModal && (
+        <SubscriptionModal
+          entitlement={entitlement}
+          message={t(["app", "quotaExhaustedMessage"])}
+          onClose={() => {
+            setShowSubscriptionModal(false);
+            getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
+          }}
+        />
+      )}
+
+      {showWelcomeGuide && (
+        <WelcomeGuideModal
+          onClose={() => {
+            if (user) localStorage.setItem(`qha_guide_done_${user.id}`, "1");
+            setShowWelcomeGuide(false);
+          }}
+        />
+      )}
 
       <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center px-4 pb-8">
         <VerseDisplay
@@ -333,12 +420,12 @@ export default function App() {
           <div className="flex items-center gap-2 text-stone-400 text-sm mt-4">
             <Loader2 size={16} className="animate-spin" />
             {preparingLong
-              ? "Still preparing — check your microphone permissions..."
+              ? t(["app", "preparingLong"])
               : fetchingToken
-                ? "Preparing session..."
+                ? t(["app", "preparingSession"])
                 : status !== "connected"
-                  ? "Connecting to server..."
-                  : "Enabling microphone..."}
+                  ? t(["app", "connecting"])
+                  : t(["app", "enablingMic"])}
           </div>
         )}
 
@@ -352,7 +439,7 @@ export default function App() {
           }`}
         >
           {recording ? <MicOff size={24} /> : <Mic size={24} />}
-          {recording ? "إيقاف" : "ابدأ التلاوة"}
+          {recording ? t(["app", "stop"]) : t(["app", "startReciting"])}
         </button>
       </main>
     </div>
