@@ -13,6 +13,7 @@ import {
   Mic,
   AudioLines,
   ArrowLeft,
+  Smartphone,
 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import { AppLogo } from "./AppLogo";
@@ -386,6 +387,19 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
           <li className="flex gap-3">
             <span className="w-6 h-6 rounded-full bg-emerald-600/20 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">3</span>
             <span>{t(["onboarding", "chrome", "step3"])}</span>
+          </li>
+          <li className="flex gap-3">
+            <span className="w-6 h-6 rounded-full bg-emerald-600/20 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">4</span>
+            <span>
+              <RichText
+                parts={tParts(["onboarding", "chrome", "step4"], { share: isRTL ? "مشاركة" : "Share" })}
+                emphasisClass="text-stone-100 font-medium"
+              />
+            </span>
+          </li>
+          <li className="flex gap-3">
+            <span className="w-6 h-6 rounded-full bg-emerald-600/20 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">5</span>
+            <span>{t(["onboarding", "chrome", "step5"])}</span>
           </li>
         </ol>
         <button
