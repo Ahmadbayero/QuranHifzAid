@@ -27,6 +27,11 @@ function resolveCorrectionAudioUrl(audioUrl?: string) {
   return new URL(audioUrl, INFERENCE_API_BASE).toString();
 }
 
+// 1-frame silent WAV used to bless the shared <audio> element during a user
+// gesture so Safari allows later programmatic play() calls on it.
+const SILENT_WAV =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=";
+
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -54,10 +59,37 @@ export default function App() {
   const sessionChecksEnabled = fetchingToken || pendingStart || state !== "idle";
   const internetQuality = useInternetQuality(INFERENCE_API_BASE, sessionChecksEnabled);
 
-  const stopCorrectionAudio = useCallback(() => {
-    correctionAudioRef.current?.pause();
-    correctionAudioRef.current = null;
+  const getCorrectionAudio = useCallback(() => {
+    if (!correctionAudioRef.current) {
+      correctionAudioRef.current = new Audio();
+    }
+    return correctionAudioRef.current;
   }, []);
+
+  const stopCorrectionAudio = useCallback(() => {
+    const audio = correctionAudioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.onended = null;
+      audio.onerror = null;
+    }
+  }, []);
+
+  // Safari blocks programmatic play() unless the element was previously
+  // allowed by a user gesture. Call this synchronously inside a click handler
+  // to bless the shared element before any awaits consume the activation.
+  const unlockCorrectionAudio = useCallback(() => {
+    const audio = getCorrectionAudio();
+    if (audio.dataset.unlocked === "1") return;
+    audio.onended = null;
+    audio.onerror = null;
+    audio.src = SILENT_WAV;
+    audio.play().then(() => {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.dataset.unlocked = "1";
+    }).catch(() => {});
+  }, [getCorrectionAudio]);
 
   useEffect(() => {
     if (user) {
@@ -117,29 +149,20 @@ export default function App() {
     }
 
     stopCorrectionAudio();
-    const audio = new Audio(correctionUrl);
-    correctionAudioRef.current = audio;
+    const audio = getCorrectionAudio();
     audio.onended = () => {
-      if (correctionAudioRef.current === audio) {
-        correctionAudioRef.current = null;
-      }
       sendControlRef.current("correction_ended", event.epoch);
     };
     audio.onerror = () => {
       console.error("Correction audio playback failed:", correctionUrl);
-      if (correctionAudioRef.current === audio) {
-        correctionAudioRef.current = null;
-      }
       sendControlRef.current("correction_ended", event.epoch);
     };
+    audio.src = correctionUrl;
     audio.play().catch((playbackError) => {
       console.error("Correction audio playback was blocked:", playbackError);
-      if (correctionAudioRef.current === audio) {
-        correctionAudioRef.current = null;
-      }
       sendControlRef.current("correction_ended", event.epoch);
     });
-  }, [stopCorrectionAudio]);
+  }, [getCorrectionAudio, stopCorrectionAudio]);
 
   const handleEvent = useCallback((event: ServerEvent) => {
     if (event.epoch < lastEpochRef.current) return;
@@ -317,6 +340,7 @@ export default function App() {
       setPendingStart(false);
       getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
     } else {
+      unlockCorrectionAudio();
       const token = await ensureInferenceToken();
       if (!token && !inferenceToken) return;
       lastEpochRef.current = 0;
@@ -328,7 +352,7 @@ export default function App() {
       setSessionNotice(null);
       setPendingStart(true);
     }
-  }, [recording, start, stop, sendControl, inferenceToken, ensureInferenceToken, stopCorrectionAudio]);
+  }, [recording, start, stop, sendControl, inferenceToken, ensureInferenceToken, stopCorrectionAudio, unlockCorrectionAudio]);
 
   if (loading) {
     return (

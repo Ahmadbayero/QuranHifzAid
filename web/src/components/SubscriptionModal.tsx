@@ -266,6 +266,16 @@ export function SubscriptionModal({
             </p>
           </div>
         )}
+
+        <p className="mt-4 text-right text-[11px] text-stone-500">
+          Need help?{" "}
+          <a
+            href="mailto:ahmadbayero00@gmail.com"
+            className="underline decoration-stone-600 hover:text-stone-300 hover:decoration-stone-400 transition-colors"
+          >
+            ahmadbayero00@gmail.com
+          </a>
+        </p>
       </div>
     </div>,
     document.body,
