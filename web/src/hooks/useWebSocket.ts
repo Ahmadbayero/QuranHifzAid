@@ -51,15 +51,27 @@ export function useWebSocket(
   onEventRef.current = onEvent;
   const onAuthFailureRef = useRef(onAuthFailure);
   onAuthFailureRef.current = onAuthFailure;
+  // Latest token for (re)connects. A proactive token refresh mid-session must
+  // NOT tear down the live socket — it is only verified at connect time.
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
 
   const connect = useCallback(() => {
-    if (!token) {
+    const activeToken = tokenRef.current;
+    if (!activeToken) {
       setStatus("disconnected");
+      return;
+    }
+    const existing = wsRef.current;
+    if (
+      existing &&
+      (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)
+    ) {
       return;
     }
     const baseWsUrl = import.meta.env.VITE_WS_URL
       ?? `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`;
-    const wsUrl = `${baseWsUrl}?token=${encodeURIComponent(token)}`;
+    const wsUrl = `${baseWsUrl}?token=${encodeURIComponent(activeToken)}`;
     setStatus("connecting");
     manualCloseRef.current = false;
     const ws = new WebSocket(wsUrl);
@@ -74,13 +86,14 @@ export function useWebSocket(
     ws.onclose = () => {
       noiseFloorRef.current = null;
       setBackgroundNoise("unknown");
-      if (manualCloseRef.current || !token) {
+      if (manualCloseRef.current || !tokenRef.current) {
         setStatus("disconnected");
         return;
       }
       // If the token has expired, don't retry with the stale token —
       // signal the parent to mint a fresh one instead of looping forever.
-      const exp = decodeJwtExp(token);
+      const latestToken = tokenRef.current;
+      const exp = latestToken ? decodeJwtExp(latestToken) : null;
       if (exp && Date.now() >= exp * 1000) {
         setStatus("error");
         onAuthFailureRef.current?.();
@@ -126,8 +139,11 @@ export function useWebSocket(
         console.error("Malformed WebSocket server message:", data, error);
       }
     };
-  }, [token]);
+  }, []);
 
+  // Reconnect only when the token appears/disappears (login/logout) — not when
+  // its value rotates, so a mid-session refresh keeps the socket alive.
+  const hasToken = token !== null;
   useEffect(() => {
     clearTimeout(reconnectTimer.current);
     manualCloseRef.current = true;
@@ -136,7 +152,7 @@ export function useWebSocket(
     wsRef.current?.close();
     wsRef.current = null;
 
-    if (!token) {
+    if (!hasToken) {
       setStatus("disconnected");
       return () => {
         clearTimeout(reconnectTimer.current);
@@ -150,7 +166,16 @@ export function useWebSocket(
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [connect, token]);
+  }, [connect, hasToken]);
+
+  // A freshly minted token after a server-side close (e.g. the 10-minute
+  // quota window) re-establishes the connection. A live socket is left alone.
+  useEffect(() => {
+    const ws = wsRef.current;
+    if (hasToken && (!ws || ws.readyState === WebSocket.CLOSED)) {
+      connect();
+    }
+  }, [token, hasToken, connect]);
 
   const sendControl = useCallback(
     (action: string, ep?: number, resumePosition?: number) => {

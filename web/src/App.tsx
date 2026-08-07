@@ -164,7 +164,49 @@ export default function App() {
     });
   }, [getCorrectionAudio, stopCorrectionAudio]);
 
+  // Deduped: the quota-close handler and the socket's onclose auth-failure
+  // path can race to refresh — share one in-flight mint.
+  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  const refreshInferenceToken = useCallback((): Promise<string | null> => {
+    if (refreshPromiseRef.current) return refreshPromiseRef.current;
+    const promise = (async (): Promise<string | null> => {
+      setFetchingToken(true);
+      try {
+        const result = await requestInferenceSession();
+        if (result.allowed && result.token) {
+          setInferenceToken(result.token);
+          if (result.entitlement) setEntitlement(result.entitlement);
+          return result.token;
+        }
+        if (result.entitlement) setEntitlement(result.entitlement);
+        handleQuotaExhausted();
+      } catch (err) {
+        console.error("Failed to obtain inference token:", err);
+      } finally {
+        setFetchingToken(false);
+      }
+      return null;
+    })();
+    refreshPromiseRef.current = promise;
+    void promise.finally(() => {
+      if (refreshPromiseRef.current === promise) refreshPromiseRef.current = null;
+    });
+    return promise;
+  }, [handleQuotaExhausted]);
+
   const handleEvent = useCallback((event: ServerEvent) => {
+    // Quota messages carry no epoch — handle before the stale-epoch guard.
+    if (event.type === "error" && event.payload.detail === "Session quota exhausted") {
+      // The 10-minute server window closed mid-session. Re-mint silently
+      // and resume where we left off; only truly exhausted balances fall
+      // through to the paywall (no_quota inside refreshInferenceToken).
+      stopCorrectionAudio();
+      isReconnectRef.current = true;
+      lastEpochRef.current = 0;
+      setPendingStart(true);
+      void refreshInferenceToken();
+      return;
+    }
     if (event.epoch < lastEpochRef.current) return;
     lastEpochRef.current = event.epoch;
 
@@ -207,10 +249,6 @@ export default function App() {
         playCorrectionAudio(event);
         break;
       case "error":
-        if (event.payload.detail === "Session quota exhausted") {
-          handleQuotaExhausted();
-          break;
-        }
         console.error("Server error:", event.payload.detail);
         if (event.payload.detail === "session_jump_blocked") {
           setSessionNotice(t(["app", "sessionJumpBlocked"]));
@@ -219,28 +257,7 @@ export default function App() {
         }
         break;
     }
-  }, [playCorrectionAudio, stopCorrectionAudio, handleQuotaExhausted]);
-
-  const refreshInferenceToken = useCallback(async (): Promise<string | null> => {
-    setFetchingToken(true);
-    try {
-      const result = await requestInferenceSession();
-      if (result.allowed && result.token) {
-        setInferenceToken(result.token);
-        if (result.entitlement) setEntitlement(result.entitlement);
-        return result.token;
-      }
-    } catch (err) {
-      if (err instanceof Error && err.message === "no_quota") {
-        handleQuotaExhausted();
-      } else {
-        console.error("Failed to obtain inference token:", err);
-      }
-    } finally {
-      setFetchingToken(false);
-    }
-    return null;
-  }, [handleQuotaExhausted]);
+  }, [playCorrectionAudio, stopCorrectionAudio, refreshInferenceToken]);
 
   const ensureInferenceToken = useCallback(async () => {
     if (inferenceToken) return inferenceToken;
@@ -287,8 +304,10 @@ export default function App() {
     isReconnectRef.current = false;
     if (resumePos === undefined) {
       setVerse(null);
+      setState("listening");
     }
-    setState("listening");
+    // On a resume, let the server's start response set the state instead of
+    // flashing "listening" over a session that is actually still locked.
     setSessionNotice(null);
     sendControl("start", undefined, resumePos);
     if (!recording) {
@@ -307,9 +326,10 @@ export default function App() {
 
   // "Preparing" spans the whole startup sequence: fetching the token,
   // opening the WebSocket, and acquiring the microphone. It ends only
-  // once the mic is actually live (recording === true).
+  // once the mic is actually live (recording === true). A background token
+  // refresh mid-session must not re-enter the preparing state.
   const preparing =
-    fetchingToken ||
+    (fetchingToken && state === "idle") ||
     pendingStart ||
     (state !== "idle" && !recording);
 

@@ -127,7 +127,7 @@ class AudioWindowBuffer:
 class InferenceSession:
     REDETECT_BACKTRACK_WORDS = 48
     REDETECT_FORWARD_WORDS = 220
-    REDETECT_MIN_CONFIDENCE = 0.8
+    REDETECT_MIN_CONFIDENCE = 0.7
 
     def __init__(self, index: QuranIndex, epoch: int = 0):
         self.index = index
@@ -162,7 +162,8 @@ class InferenceSession:
             self.tracker.confidence = 0.5
             self.last_position = resume_position
             self.furthest_position = resume_position
-            return [self._event(MessageType.STATE, {"detail": "listening"})]
+            self.state = SessionState.LOCKED
+            return [self._event(MessageType.STATE, {"detail": "tracking"})]
         self.tracker.reset()
         self.last_position = None
         self.furthest_position = None
