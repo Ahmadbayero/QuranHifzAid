@@ -1,12 +1,15 @@
 import sys
 from pathlib import Path
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from inference import InferenceSession
+from inference import AudioWindowBuffer, InferenceSession, StreamingConfig
 from protocol import MessageType, SessionState
 from quran_index import QuranIndex
 from tracker import Tracker
+from vad import FRAME_SAMPLES
 
 
 def _verse_words(index: QuranIndex, surah: int, ayah: int) -> list[str]:
@@ -189,3 +192,70 @@ def test_reanchor_rejects_repeated_refrain_and_garbage():
     event = tracker.reanchor(anchor_verse + near[len(anchor_verse):], anchor)
     assert event is not None
     assert tracker.locked
+
+
+def test_tentative_opening_shows_baqarah_then_resolves_without_jump_block():
+    session = _session()
+    events = session.accept_hypothesis(1, "بسم الله الرحمن الرحيم الم", final=True)
+    position = next(event for event in events if event.type == MessageType.POSITION)
+    assert position.payload["surah"] == 2
+    assert position.payload["ayah"] == 1
+    assert position.payload["tentative"]
+    assert session.state == SessionState.LOCKED
+
+    events = session.accept_hypothesis(1, "غلبت الروم", final=True)  # 30:2
+    assert not any(event.type == MessageType.ERROR for event in events)
+    positions = [event for event in events if event.type == MessageType.POSITION]
+    assert positions[-1].payload["surah"] == 30
+    assert session.state == SessionState.LOCKED
+
+
+class _FakeVAD:
+    def __init__(self, prob: float):
+        self.prob = prob
+        self.last_probability = prob
+
+    def push(self, samples: np.ndarray) -> list[float]:
+        return [self.prob] * (len(samples) // FRAME_SAMPLES)
+
+    def reset(self) -> None:
+        pass
+
+
+def _pcm16(seconds: float) -> bytes:
+    return np.zeros(int(16000 * seconds), dtype="<i2").tobytes()
+
+
+def test_pre_lock_defers_detection_until_utterance_end():
+    buffer = AudioWindowBuffer(StreamingConfig())
+    vad = _FakeVAD(0.9)
+    buffer.vad = vad
+    speech = _pcm16(0.5)
+
+    # Continuous speech pre-lock: no partial ASR jobs fire mid-utterance.
+    for _ in range(6):
+        assert buffer.push_pcm16(speech, 1, locked=False) is None
+
+    # Once the reciter pauses, a final job carries the whole opening.
+    vad.prob = 0.0
+    job = None
+    for _ in range(4):
+        job = buffer.push_pcm16(_pcm16(0.4), 1, locked=False) or job
+    assert job is not None and job.final
+
+
+def test_post_lock_partial_jobs_still_flow():
+    buffer = AudioWindowBuffer(StreamingConfig())
+    buffer.vad = _FakeVAD(0.9)
+    speech = _pcm16(0.5)
+    jobs = [buffer.push_pcm16(speech, 1, locked=True) for _ in range(6)]
+    assert any(job is not None and not job.final for job in jobs)
+
+
+def test_pre_lock_safety_valve_at_buffer_cap():
+    buffer = AudioWindowBuffer(StreamingConfig())
+    buffer.vad = _FakeVAD(0.9)
+    speech = _pcm16(0.5)
+    # A reciter who never pauses still gets detected once the buffer is full.
+    jobs = [buffer.push_pcm16(speech, 1, locked=False) for _ in range(40)]
+    assert any(job is not None and not job.final for job in jobs)

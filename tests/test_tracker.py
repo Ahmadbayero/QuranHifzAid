@@ -115,3 +115,66 @@ def test_repetition_counter_resets_on_normal_advance(index):
     # Normal advance (no repetition) should reset counter
     t.feed_words([w[t.pos]])
     assert t._repeat_passes == 0
+
+
+ALIF_LAM_MIM_OPENING = "بسم الله الرحمن الرحيم الم"
+
+
+def test_shared_opening_tentatively_locks_baqarah(index):
+    # "الم" opens surahs 2, 3, 29, 30, 31, 32 -> assume Al-Baqarah for now.
+    t = Tracker(index)
+    events = t.feed_words(ALIF_LAM_MIM_OPENING.split())
+    locked = [e for e in events if e.type == EventType.LOCKED]
+    assert locked and locked[0].tentative
+    assert t.locked and t._tentative
+    verse = index.verse_of(t.pos - 1)
+    assert (verse["surah"], verse["ayah"]) == (2, 1)
+
+
+def test_bare_alif_lam_mim_tentatively_locks_baqarah(index):
+    t = Tracker(index)
+    events = t.feed_words(["الم"])
+    locked = [e for e in events if e.type == EventType.LOCKED]
+    assert locked and locked[0].tentative
+    assert index.verse_of(t.pos - 1)["surah"] == 2
+
+
+def test_tentative_lock_resolves_to_ar_rum(index):
+    t = Tracker(index)
+    t.feed_words(ALIF_LAM_MIM_OPENING.split())
+    assert t._tentative
+    events = t.feed_words("غلبت الروم".split())  # 30:2
+    resolved = [e for e in events if e.type == EventType.LOCKED]
+    assert resolved and resolved[0].force
+    assert not t._tentative
+    assert index.verse_of(t.pos - 1)["surah"] == 30
+
+
+def test_tentative_lock_confirms_baqarah(index):
+    t = Tracker(index)
+    t.feed_words(ALIF_LAM_MIM_OPENING.split())
+    events = t.feed_words("ذلك الكتاب لا ريب فيه هدي".split())  # 2:2
+    assert not t._tentative
+    assert index.verse_of(t.pos - 1)["surah"] == 2
+    assert not any(e.type == EventType.LOCKED and e.force for e in events)
+
+
+def test_opening_continuing_in_same_breath_locks_normally(index):
+    # 94:1 shares the prefix but verse 1 continues ("الم نشرح ..."): a later
+    # word in the same utterance disambiguates, so no tentative guess is shown.
+    t = Tracker(index)
+    events = t.feed_words("بسم الله الرحمن الرحيم الم نشرح لك صدرك".split())
+    assert t.locked
+    assert not t._tentative
+    assert not any(e.tentative for e in events)
+    assert index.verse_of(t.pos - 1)["surah"] == 94
+
+
+def test_tentative_lock_gives_up_on_unrelated_recitation(index):
+    t = Tracker(index)
+    t.feed_words(ALIF_LAM_MIM_OPENING.split())
+    assert t._tentative
+    for _ in range(t.TENTATIVE_LOST_AFTER):
+        events = t.feed_words(["كذب"])
+    assert any(e.type == EventType.LOST for e in events)
+    assert not t.locked and not t._tentative

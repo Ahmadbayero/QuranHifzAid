@@ -36,6 +36,7 @@ export interface VersePayload extends CanonicalVerse {
   heard?: string[];
   confidence?: number;
   audio_url?: string;
+  tentative?: boolean;
 }
 
 export interface ServerEvent {

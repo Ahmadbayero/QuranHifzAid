@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from enum import Enum, auto
 
-from quran_index import QuranIndex
+from quran_index import Candidate, QuranIndex
 
 
 def word_similar(a: str, b: str, threshold: float = 0.72) -> bool:
@@ -32,6 +32,16 @@ class Event:
     expected: list[str] = field(default_factory=list)
     heard: list[str] = field(default_factory=list)
     confidence: float = 0.0
+    tentative: bool = False
+    force: bool = False
+
+
+@dataclass
+class _TentativeCandidate:
+    """One possible surah for a shared opening; advances in lockstep with the
+    assumed track until the next verse disambiguates."""
+    pos: int
+    score: float = 0.0
 
 
 class Tracker:
@@ -54,6 +64,10 @@ class Tracker:
     LOCK_MATCH_ADVANTAGE = 2
     SHORT_LOCK_SCORE = 0.90   # short utterances must match (near-)exactly
     SHORT_LOCK_MARGIN = 0.3   # ... and be unambiguous against the runner-up
+    TENTATIVE_MARGIN = 2.0       # score lead needed to settle on one surah
+    TENTATIVE_RESOLVE_WORDS = 6  # settle on the leader after this many words
+    TENTATIVE_LOST_AFTER = 8     # give up the tentative lock after this many misses
+    BASMALA = ("بسم", "الله", "الرحمن", "الرحيم")
 
     def __init__(self, index: QuranIndex):
         self.index = index
@@ -67,13 +81,16 @@ class Tracker:
         self._skip_rewind_pos = -1
         self._repeat_passes = 0
         self._in_repetition = False
+        self._tentative: list[_TentativeCandidate] | None = None
+        self._tentative_words = 0
+        self._tentative_unmatched = 0
 
     # ---------------------------------------------------------------- public
     def feed_words(self, words: list[str]) -> list[Event]:
         events: list[Event] = []
         for w in words:
             if self.locked:
-                word_events = self._track(w)
+                word_events = self._track_tentative(w) if self._tentative else self._track(w)
                 events.extend(word_events)
                 if any(e.type in (EventType.SKIP, EventType.MISTAKE) for e in word_events):
                     break
@@ -81,7 +98,23 @@ class Tracker:
                 ev = self._detect(w)
                 if ev:
                     events.append(ev)
+        if not self.locked and self._detect_buf:
+            # Defer the tentative shared-opening lock until the whole utterance
+            # was consumed: a later word in the same breath (e.g. "نشرح" for
+            # 94:1) may still disambiguate without guessing.
+            for start in range(len(self._detect_buf)):
+                ev = self._try_tentative_opening(self._detect_buf[start:])
+                if ev:
+                    events.append(ev)
+                    break
         return events
+
+    @property
+    def tentative_positions(self) -> list[int] | None:
+        """Current candidate positions while a shared-opening lock is pending."""
+        if self._tentative is None:
+            return None
+        return [c.pos for c in self._tentative]
 
     def hesitation(self) -> Event | None:
         """Call when VAD reports a long mid-recitation silence."""
@@ -105,6 +138,9 @@ class Tracker:
         self._skip_rewind_pos = -1
         self._repeat_passes = 0
         self._in_repetition = False
+        self._tentative = None
+        self._tentative_words = 0
+        self._tentative_unmatched = 0
 
     def correction_completed(self) -> None:
         self._pending_bad.clear()
@@ -123,6 +159,7 @@ class Tracker:
         self._detect_buf.clear()
         self._pending_bad.clear()
         self._unmatched_streak = 0
+        self._tentative = None
 
     def reanchor(self, heard: list[str], anchor: int) -> Event | None:
         """Re-align to the canonical stream near *anchor* using the tail of the
@@ -167,6 +204,7 @@ class Tracker:
         self._detect_buf.clear()
         self._pending_bad.clear()
         self._unmatched_streak = 0
+        self._tentative = None
         return Event(
             EventType.LOCKED,
             self.pos,
@@ -256,7 +294,131 @@ class Tracker:
         if verse["ayah"] != 1:
             return False
         words = verse["norm"].split()
-        return pos.word_idx == 4 and words[:4] == ["بسم", "الله", "الرحمن", "الرحيم"]
+        return pos.word_idx == 4 and words[:4] == list(self.BASMALA)
+
+    # ------------------------------------------------------------- tentative
+    def _try_tentative_opening(self, buf: list[str]) -> Event | None:
+        """Special case: several surahs share an identical opening verse
+        ("الم" opens 2, 3, 29, 30, 31, 32; "حم" opens 40-46; ...). When the
+        heard words match such a shared opening exactly up to the end of
+        verse 1, assume the most popular one (lowest surah number, so "الم"
+        shows Al-Baqarah) and resolve to the real surah once the next verse
+        is heard — see _track_tentative."""
+        if not buf:
+            return None
+        ranked = self.index.rank(buf, max_candidates=64)
+        if not ranked:
+            return None
+        best = ranked[0]
+        strong_match = best.matched_words >= max(self.MIN_LOCK_WORDS, len(buf) - 2)
+        if best.score < self.LOCK_SCORE and not strong_match:
+            return None
+        if len(buf) < self.MIN_LOCK_WORDS and (
+            best.matched_words != len(buf) or best.score < self.SHORT_LOCK_SCORE
+        ):
+            return None
+        tied = [c for c in ranked if best.score - c.score < self.LOCK_MARGIN]
+        openers: list[Candidate] = []
+        seen_surahs: set[int] = set()
+        for candidate in tied:
+            verse = self.index.verse_of(candidate.flat_idx)
+            if verse["ayah"] != 1 or verse["surah"] in seen_surahs:
+                continue
+            words = verse["norm"].split()
+            content_offset = 4 if len(words) > 4 and tuple(words[:4]) == self.BASMALA else 0
+            end = self.index.position(candidate.flat_idx).word_idx + len(buf)
+            # The match must reach the end of verse 1 and cover at least one
+            # content word past the basmala — only then is the opening truly
+            # indistinguishable from the other candidates'.
+            if end != len(words) or end <= content_offset:
+                continue
+            seen_surahs.add(verse["surah"])
+            openers.append(candidate)
+        if len(openers) < 2:
+            return None
+        openers.sort(key=lambda c: self.index.verse_of(c.flat_idx)["surah"])
+        chosen = openers[0]
+        self.locked = True
+        self.pos = chosen.flat_idx + len(buf)
+        self.confidence = 0.5
+        self._tentative = [_TentativeCandidate(pos=c.flat_idx + len(buf)) for c in openers]
+        self._tentative_words = 0
+        self._tentative_unmatched = 0
+        self._detect_buf.clear()
+        verse = self.index.verse_of(chosen.flat_idx)
+        return Event(
+            EventType.LOCKED,
+            self.pos - 1,  # display the opening verse just recited
+            detail=f"tentative shared opening, assuming {verse['surah_name']}",
+            confidence=self.confidence,
+            tentative=True,
+        )
+
+    def _track_tentative(self, word: str) -> list[Event]:
+        """While tentatively locked on a shared opening, score the word against
+        every candidate surah (positions advance in lockstep). Once one surah
+        pulls ahead, settle on it; if it isn't the assumed one, correct the
+        lock before normal tracking continues."""
+        assert self._tentative is not None
+        matched = False
+        for cand in self._tentative:
+            if cand.pos < len(self.index) and word_similar(word, self.index.word_at(cand.pos)):
+                cand.score += 1.0
+                matched = True
+            else:
+                cand.score -= 0.5
+        if not matched:
+            # ASR noise or a different passage entirely: don't advance, and
+            # give up the tentative lock if nothing matches for a while.
+            self._tentative_unmatched += 1
+            if self._tentative_unmatched >= self.TENTATIVE_LOST_AFTER:
+                lost_at = self.pos
+                self.locked = False
+                self.pos = -1
+                self.confidence = 0.0
+                self._tentative = None
+                return [Event(EventType.LOST, lost_at, detail="tentative opening lock lost")]
+            return []
+        self._tentative_unmatched = 0
+        for cand in self._tentative:
+            cand.pos += 1
+        self._tentative_words += 1
+        main = self._tentative[0]
+        self.pos = main.pos
+        self.confidence = min(1.0, self.confidence + 0.02)
+        ranked = sorted(self._tentative, key=lambda c: c.score, reverse=True)
+        leader, runner_up = ranked[0], ranked[1]
+        settled = leader.score >= runner_up.score + self.TENTATIVE_MARGIN
+        if settled or self._tentative_words >= self.TENTATIVE_RESOLVE_WORDS:
+            if leader is main:
+                # The assumed surah pulled ahead: confirmed, keep tracking.
+                self._tentative = None
+                return [Event(
+                    EventType.ADVANCED, self.pos,
+                    detail="tentative opening confirmed",
+                    confidence=self.confidence,
+                )]
+            return [self._resolve_tentative(leader)]
+        return [Event(
+            EventType.ADVANCED, self.pos,
+            detail="tentative",
+            confidence=self.confidence,
+            tentative=True,
+        )]
+
+    def _resolve_tentative(self, winner: _TentativeCandidate) -> Event:
+        self.pos = winner.pos
+        self.confidence = 0.75
+        self._tentative = None
+        self._tentative_words = 0
+        self._tentative_unmatched = 0
+        return Event(
+            EventType.LOCKED,
+            self.pos,
+            detail=f"resolved shared opening at {self.index.location_str(winner.pos)}",
+            confidence=self.confidence,
+            force=True,
+        )
 
     # ---------------------------------------------------------------- track
     def _track(self, word: str) -> list[Event]:

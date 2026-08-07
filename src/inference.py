@@ -101,8 +101,13 @@ class AudioWindowBuffer:
             self.reset()
             return job
         if self._speech_active and self._speech_samples >= min_partial_speech and self._samples_since_job >= stride:
-            self._samples_since_job = 0
-            return AudioJob(epoch, self._window(), False, time.monotonic())
+            if locked or len(self._samples) >= max_samples:
+                self._samples_since_job = 0
+                return AudioJob(epoch, self._window(), False, time.monotonic())
+            # Pre-lock: keep listening until the reciter pauses (final job) so
+            # elongated openings like "الٓمٓ" are captured whole before
+            # detection runs. The buffer cap above is the safety valve for
+            # reciters who never pause.
         return None
 
     def _window(self) -> np.ndarray:
@@ -197,7 +202,7 @@ class InferenceSession:
         tracker_events = self.tracker.feed_words(stable)
         events = self._translate(tracker_events)
         lock_event = next((event for event in tracker_events if event.type == EventType.LOCKED), None)
-        if lock_event is not None and prev_furthest is not None:
+        if lock_event is not None and prev_furthest is not None and not lock_event.force:
             # A fresh lock far outside the session window is almost always a
             # mis-hearing, not a real jump: roll back and recite the current ayah.
             new_pos = self.tracker.pos
@@ -317,6 +322,7 @@ class InferenceSession:
                 "expected": event.expected,
                 "heard": event.heard,
                 "confidence": event.confidence,
+                "tentative": event.tentative,
             }
         )
         return self._event(message_type, payload)
@@ -379,7 +385,11 @@ class InferenceSession:
             if distance < 20:
                 return [], False
         if not self._candidate_within_session_window(fresh_tracker.pos, len(words)):
-            return self._jump_blocked_events(), True
+            tentative = self.tracker.tentative_positions
+            if tentative is None or not any(
+                abs(fresh_tracker.pos - pos) <= 12 for pos in tentative
+            ):
+                return self._jump_blocked_events(), True
         self.tracker = fresh_tracker
         self.stabilizer.reset()
         return self._translate(tracker_events), True
