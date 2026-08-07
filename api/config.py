@@ -36,6 +36,7 @@ class Settings(BaseSettings):
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "https://quranhifzaid.netlify.app",
+        "https://mahfuzquran.netlify.app",
     ]
 
     @field_validator("cors_origins", mode="before")
@@ -46,6 +47,7 @@ class Settings(BaseSettings):
                 "http://localhost:5173",
                 "http://127.0.0.1:5173",
                 "https://quranhifzaid.netlify.app",
+                "https://mahfuzquran.netlify.app",
             ]
         if isinstance(value, str):
             value = value.strip()
@@ -54,6 +56,7 @@ class Settings(BaseSettings):
                     "http://localhost:5173",
                     "http://127.0.0.1:5173",
                     "https://quranhifzaid.netlify.app",
+                    "https://mahfuzquran.netlify.app",
                 ]
             if value.startswith("["):
                 return json.loads(value)
