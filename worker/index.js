@@ -60,32 +60,9 @@ export default {
         }), { status: 502, headers: { "content-type": "application/json" } });
       }
 
-      const upstream = resp.webSocket;
-      const [client, proxy] = new WebSocketPair();
-      upstream.accept();
-      proxy.accept();
-
-      // Bidirectional pipe
-      upstream.addEventListener("message", (e) => {
-        try { proxy.send(e.data); } catch {}
-      });
-      proxy.addEventListener("message", (e) => {
-        try { upstream.send(e.data); } catch {}
-      });
-      upstream.addEventListener("close", (e) => {
-        try { proxy.close(e.code, e.reason); } catch {}
-      });
-      proxy.addEventListener("close", (e) => {
-        try { upstream.close(e.code, e.reason); } catch {}
-      });
-      upstream.addEventListener("error", () => {
-        try { proxy.close(); } catch {}
-      });
-      proxy.addEventListener("error", () => {
-        try { upstream.close(); } catch {}
-      });
-
-      return new Response(null, { status: 101, webSocket: client });
+      // Let the Workers runtime proxy frames directly instead of waking this
+      // Worker for every tiny audio packet and relaying it through a second pair.
+      return resp;
     }
 
     // Regular HTTP proxy (for /api/corrections, /ping, etc.)

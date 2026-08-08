@@ -34,7 +34,7 @@ interface SurveyStep {
   key: SurveyKey;
   icon: "hifz" | "murajiah" | "qiyam";
   arabicHint: string; // Quran snippet — always Arabic
-  i18nKey: "hifz" | "murajiah" | "qiyam";
+  i18nKey: "hifz" | "murajaah" | "qiyam";
   options: { value: string; emoji: string }[];
 }
 
@@ -61,7 +61,7 @@ const SURVEYS: SurveyStep[] = [
     type: "survey",
     key: "murajiah",
     icon: "murajiah",
-    i18nKey: "murajiah",
+    i18nKey: "murajaah",
     arabicHint: "تَعَاهَدُوا هَذَا الْقُرْآنَ",
     options: [
       { value: "struggle", emoji: "😔" },
@@ -186,7 +186,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
     ["onboarding", "welcome", "subtitle"],
     {
       hifz: t(["onboarding", "welcome", "hifz"]),
-      murajiah: t(["onboarding", "welcome", "murajiah"]),
+      murajaah: t(["onboarding", "welcome", "murajaah"]),
     },
   );
 

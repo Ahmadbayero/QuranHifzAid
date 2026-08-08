@@ -44,9 +44,9 @@ const en = {
     continue: "Continue",
     welcome: {
       subtitle:
-        "Your personal companion for {hifz} and {murajiah} — recite from memory, and we'll listen and catch your mistakes in real time.",
+        "Your personal companion for {hifz} and {muraja'ah} — recite from memory, and we'll listen and catch your mistakes in real time.",
       hifz: "Hifz",
-      murajiah: "Muraji'ah",
+      murajaah: "Muraja'ah",
       liveListening: "Live listening",
       mistakeDetection: "Mistake detection",
       aiReciter: "AI reciter",
@@ -63,8 +63,8 @@ const en = {
           none: { label: "Not yet — but I want to", sub: "Every hafidh started with a single verse" },
         },
       },
-      murajiah: {
-        question: "How is your Muraji'ah (revision) going?",
+      murajaah: {
+        question: "How is your Muraja'ah (revision) going?",
         note: 'The Prophet ﷺ said: "Keep refreshing your knowledge of the Qur\'an — for it escapes from memory more quickly than camels do from their ties." — Bukhari & Muslim',
         options: {
           struggle: { label: "I struggle to stay consistent", sub: "Life gets busy, and revision slips away" },
@@ -148,7 +148,7 @@ const en = {
     privacy: "Privacy Policy",
   },
   guide: {
-    title: "Welcome to Quran Hifz Aid",
+    title: "Welcome to Murajaah",
     intro: "A quick guide before you begin — two things to know.",
     recapTitle: "What this app does",
     recap1Title: "Recite from memory",
@@ -191,9 +191,9 @@ const ar: typeof en = {
     continue: "متابعة",
     welcome: {
       subtitle:
-        "رفيقك الشخصي في {hifz} و{murajiah} — اتلُ من حفظك، ونحن نستمع ونلتقط أخطاءك في الوقت الحقيقي.",
+        "رفيقك الشخصي في {hifz} و{murajaah} — اتلُ من حفظك، ونحن نستمع ونلتقط أخطاءك في الوقت الحقيقي.",
       hifz: "الحفظ",
-      murajiah: "المراجعة",
+      murajaah: "المراجعة",
       liveListening: "استماع مباشر",
       mistakeDetection: "كشف الأخطاء",
       aiReciter: "قارئ ذكي",
@@ -210,7 +210,7 @@ const ar: typeof en = {
           none: { label: "ليس بعد — ولكن أريد ذلك", sub: "كل حافظ بدأ بآية واحدة" },
         },
       },
-      murajiah: {
+      murajaah: {
         question: "كيف تسير مراجعتك؟",
         note: 'قال النبي ﷺ: "تَعَاهَدُوا هَذَا الْقُرْآنَ، فَوَالَّذِي نَفْسُ مُحَمَّدٍ بِيَدِهِ، لَهُوَ أَشَدُّ تَفَصِّيًا مِنَ الْإِبِلِ فِي عُقُلِهَا" — صحيح البخاري ٥٠٣٣',
         options: {
@@ -294,7 +294,7 @@ const ar: typeof en = {
     privacy: "سياسة الخصوصية",
   },
   guide: {
-    title: "مرحباً بك في مساعد حفظ القرآن",
+    title: "مرحباً بك في مراجعة",
     intro: "دليلٌ سريع قبل أن تبدأ — أمران يجب أن تعرفهما.",
     recapTitle: "ماذا يفعل هذا التطبيق",
     recap1Title: "اتلُ من حفظك",

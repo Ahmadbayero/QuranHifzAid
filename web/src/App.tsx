@@ -330,7 +330,7 @@ export default function App() {
   // refresh mid-session must not re-enter the preparing state.
   const preparing =
     (fetchingToken && state === "idle") ||
-    pendingStart ||
+    (pendingStart && !recording) ||
     (state !== "idle" && !recording);
 
   useEffect(() => {

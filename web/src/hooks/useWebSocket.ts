@@ -46,7 +46,6 @@ export function useWebSocket(
   const reconnectTimer = useRef<number>(0);
   const reconnectAttemptsRef = useRef(0);
   const hasConnectedRef = useRef(false);
-  const manualCloseRef = useRef(false);
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const onAuthFailureRef = useRef(onAuthFailure);
@@ -73,20 +72,25 @@ export function useWebSocket(
       ?? `${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/ws`;
     const wsUrl = `${baseWsUrl}?token=${encodeURIComponent(activeToken)}`;
     setStatus("connecting");
-    manualCloseRef.current = false;
     const ws = new WebSocket(wsUrl);
     ws.binaryType = "arraybuffer";
     wsRef.current = ws;
 
     ws.onopen = () => {
+      if (wsRef.current !== ws) {
+        ws.close();
+        return;
+      }
       reconnectAttemptsRef.current = 0;
       hasConnectedRef.current = true;
       setStatus("connected");
     };
     ws.onclose = () => {
+      if (wsRef.current !== ws) return;
+      wsRef.current = null;
       noiseFloorRef.current = null;
       setBackgroundNoise("unknown");
-      if (manualCloseRef.current || !tokenRef.current) {
+      if (!tokenRef.current) {
         setStatus("disconnected");
         return;
       }
@@ -105,11 +109,15 @@ export function useWebSocket(
         onAuthFailureRef.current?.();
         return;
       }
-      setStatus("disconnected");
+      setStatus("connecting");
+      clearTimeout(reconnectTimer.current);
       reconnectTimer.current = window.setTimeout(connect, 2000);
     };
-    ws.onerror = () => setStatus("error");
+    ws.onerror = () => {
+      if (wsRef.current === ws) setStatus(hasConnectedRef.current ? "connecting" : "error");
+    };
     ws.onmessage = async (e) => {
+      if (wsRef.current !== ws) return;
       const data = typeof e.data === "string"
         ? e.data
         : e.data instanceof ArrayBuffer
@@ -117,6 +125,7 @@ export function useWebSocket(
           : e.data instanceof Blob
             ? await e.data.text()
             : String(e.data);
+      if (wsRef.current !== ws) return;
       try {
         const raw = JSON.parse(data) as IncomingServerEvent & { speech_probability?: number };
         if (raw.type === "noise") {
@@ -146,11 +155,11 @@ export function useWebSocket(
   const hasToken = token !== null;
   useEffect(() => {
     clearTimeout(reconnectTimer.current);
-    manualCloseRef.current = true;
     reconnectAttemptsRef.current = 0;
     hasConnectedRef.current = false;
-    wsRef.current?.close();
+    const existing = wsRef.current;
     wsRef.current = null;
+    existing?.close();
 
     if (!hasToken) {
       setStatus("disconnected");
@@ -162,9 +171,9 @@ export function useWebSocket(
     connect();
     return () => {
       clearTimeout(reconnectTimer.current);
-      manualCloseRef.current = true;
-      wsRef.current?.close();
+      const current = wsRef.current;
       wsRef.current = null;
+      current?.close();
     };
   }, [connect, hasToken]);
 

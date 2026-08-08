@@ -16,7 +16,7 @@ export function AppLogo({ size = 32, className = "" }: AppLogoProps) {
       dir="rtl"
       lang="ar"
       role="img"
-      aria-label="Quran Hifz Aid"
+      aria-label="Murajaah"
     >
       <span
         className="leading-none"
