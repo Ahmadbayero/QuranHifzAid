@@ -144,6 +144,7 @@ class InferenceSession:
         self._repeat_correction_pos: int | None = None
         self._repeat_correction_count = 0
         self._repeat_correction_words = 3
+        self._detect_hint: str | None = None
 
     def start(self, epoch: int, resume_position: int | None = None) -> list[SessionEvent]:
         self.epoch = epoch
@@ -155,6 +156,7 @@ class InferenceSession:
         self._correction_heard = []
         self._repeat_correction_pos = None
         self._repeat_correction_count = 0
+        self._detect_hint = None
         if resume_position is not None and 0 <= resume_position < len(self.index):
             self.tracker.reset()
             self.tracker.pos = resume_position
@@ -191,9 +193,7 @@ class InferenceSession:
                 if handled:
                     return redetected
             if not self.tracker.locked:
-                if self.state != SessionState.DETECTING:
-                    self.state = SessionState.DETECTING
-                    return [self._event(MessageType.STATE, {"detail": "detecting"})]
+                return self._detecting_events()
             return []
         prev_locked, prev_pos, prev_conf = self.tracker.locked, self.tracker.pos, self.tracker.confidence
         prev_state = self.state
@@ -228,10 +228,20 @@ class InferenceSession:
                 redetected, handled = self._attempt_redetect_from_final(normalized)
                 if handled:
                     return redetected
-        if not events and not self.tracker.locked and self.state != SessionState.DETECTING:
-            self.state = SessionState.DETECTING
-            return [self._event(MessageType.STATE, {"detail": "detecting"})]
+        if not events and not self.tracker.locked:
+            return self._detecting_events()
         return events
+
+    def _detecting_events(self) -> list[SessionEvent]:
+        """Pre-lock state with a user-actionable hint: 'repeat' when nothing in
+        the transcription matched anywhere, 'more' when we have a lead and just
+        need more words before showing a position."""
+        hint = "detecting_more" if self.tracker.needs_more_context else "detecting_repeat"
+        if self.state == SessionState.DETECTING and self._detect_hint == hint:
+            return []
+        self.state = SessionState.DETECTING
+        self._detect_hint = hint
+        return [self._event(MessageType.STATE, {"detail": hint})]
 
     def hesitation(self) -> list[SessionEvent]:
         return []

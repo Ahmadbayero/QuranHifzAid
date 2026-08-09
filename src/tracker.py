@@ -2,7 +2,6 @@
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from enum import Enum, auto
-
 from quran_index import Candidate, QuranIndex
 
 
@@ -48,7 +47,7 @@ class Tracker:
     """Consumes recognized words; emits events (lock-on, mistakes, etc.)."""
 
     MIN_LOCK_WORDS = 3
-    MAX_BUFFER = 14
+    MAX_BUFFER = 20
     SKIP_LOOKAHEAD = 2
     REPEAT_LOOKBEHIND = 8
     MISTAKE_CONFIRM = 2
@@ -59,11 +58,16 @@ class Tracker:
     REANCHOR_FORWARD = 80
     REANCHOR_SCORE = 0.75
     REANCHOR_MARGIN = 0.05
-    LOCK_SCORE = 0.72
+    LOCK_SCORE = 0.72          # soft gate: worth remembering as a pending candidate
     LOCK_MARGIN = 0.02
     LOCK_MATCH_ADVANTAGE = 2
     SHORT_LOCK_SCORE = 0.90   # short utterances must match (near-)exactly
     SHORT_LOCK_MARGIN = 0.3   # ... and be unambiguous against the runner-up
+    FINAL_LOCK_SCORE = 0.80       # strict gate for locking on a single utterance
+    FINAL_LOCK_MARGIN = 0.07
+    DISTINCTIVE_NGRAM_MAX = 3  # exact trigram must be this rare corpus-wide
+    PENDING_AGREE_WORDS = 3    # pending candidate this close = same position
+    PENDING_MAX_MISSES = 2     # utterances without agreement before forgetting
     TENTATIVE_MARGIN = 2.0       # score lead needed to settle on one surah
     TENTATIVE_RESOLVE_WORDS = 6  # settle on the leader after this many words
     TENTATIVE_LOST_AFTER = 8     # give up the tentative lock after this many misses
@@ -84,6 +88,11 @@ class Tracker:
         self._tentative: list[_TentativeCandidate] | None = None
         self._tentative_words = 0
         self._tentative_unmatched = 0
+        self._pending_lock: tuple[int, int, int] | None = None  # (flat_idx, n, detect_version)
+        self._pending_misses = 0
+        self._detect_version = 0
+        self._detect_checked_version = -1
+        self._last_detect_found_candidate = False
 
     # ---------------------------------------------------------------- public
     def feed_words(self, words: list[str]) -> list[Event]:
@@ -95,18 +104,28 @@ class Tracker:
                 if any(e.type in (EventType.SKIP, EventType.MISTAKE) for e in word_events):
                     break
             else:
-                ev = self._detect(w)
-                if ev:
-                    events.append(ev)
-        if not self.locked and self._detect_buf:
-            # Defer the tentative shared-opening lock until the whole utterance
-            # was consumed: a later word in the same breath (e.g. "نشرح" for
-            # 94:1) may still disambiguate without guessing.
-            for start in range(len(self._detect_buf)):
-                ev = self._try_tentative_opening(self._detect_buf[start:])
-                if ev:
-                    events.append(ev)
-                    break
+                self._detect_buf.append(w)
+                self._detect_version += 1
+                if len(self._detect_buf) > self.MAX_BUFFER:
+                    self._detect_buf.pop(0)
+        if (
+            not self.locked
+            and self._detect_buf
+            and self._detect_version != self._detect_checked_version
+        ):
+            # Detect once per batch (utterance), with the whole buffer: locking
+            # greedily on the first passing 3-word window is what produced
+            # wrong-position locks. A later word in the same breath (e.g.
+            # "نشرح" for 94:1) may still disambiguate without guessing.
+            self._detect_checked_version = self._detect_version
+            ev = self._detect_final()
+            if ev is None:
+                for start in range(len(self._detect_buf)):
+                    ev = self._try_tentative_opening(self._detect_buf[start:])
+                    if ev:
+                        break
+            if ev:
+                events.append(ev)
         return events
 
     @property
@@ -115,6 +134,13 @@ class Tracker:
         if self._tentative is None:
             return None
         return [c.pos for c in self._tentative]
+
+    @property
+    def needs_more_context(self) -> bool:
+        """True when detection has a lead (a pending candidate or an ambiguous
+        match) and more recitation will likely lock; False means nothing in
+        the transcription matched anywhere — the user should repeat."""
+        return self._pending_lock is not None or self._last_detect_found_candidate
 
     def hesitation(self) -> Event | None:
         """Call when VAD reports a long mid-recitation silence."""
@@ -141,6 +167,9 @@ class Tracker:
         self._tentative = None
         self._tentative_words = 0
         self._tentative_unmatched = 0
+        self._pending_lock = None
+        self._pending_misses = 0
+        self._last_detect_found_candidate = False
 
     def correction_completed(self) -> None:
         self._pending_bad.clear()
@@ -160,6 +189,8 @@ class Tracker:
         self._pending_bad.clear()
         self._unmatched_streak = 0
         self._tentative = None
+        self._pending_lock = None
+        self._pending_misses = 0
 
     def reanchor(self, heard: list[str], anchor: int) -> Event | None:
         """Re-align to the canonical stream near *anchor* using the tail of the
@@ -205,6 +236,8 @@ class Tracker:
         self._pending_bad.clear()
         self._unmatched_streak = 0
         self._tentative = None
+        self._pending_lock = None
+        self._pending_misses = 0
         return Event(
             EventType.LOCKED,
             self.pos,
@@ -213,15 +246,26 @@ class Tracker:
         )
 
     # --------------------------------------------------------------- detect
-    def _detect(self, word: str) -> Event | None:
-        self._detect_buf.append(word)
-        if len(self._detect_buf) > self.MAX_BUFFER:
-            self._detect_buf.pop(0)
-        if len(self._detect_buf) < self.MIN_LOCK_WORDS:
+    def _detect_final(self) -> Event | None:
+        """Whole-utterance detection, run once per batch. A first lock is only
+        shown when the evidence is overwhelming (strict gate); a match that
+        merely passes the soft gate is remembered as pending and locked only
+        when the next utterance independently agrees — two ASR passes landing
+        on the same spot is far stronger than any single-pass threshold."""
+        buf = self._detect_buf
+        if len(buf) < self.MIN_LOCK_WORDS:
             return self._detect_short()
-        for start in range(len(self._detect_buf) - self.MIN_LOCK_WORDS + 1):
-            buf = self._detect_buf[start:]
-            ranked = self.index.rank(buf, max_candidates=3)
+        # First: do the new words simply continue the pending candidate?
+        # Verifying a continuation against a single position is far less
+        # ambiguous than a global search, so a soft score is enough.
+        continuation = self._pending_continuation()
+        if continuation is not None:
+            return continuation
+        soft: tuple[Candidate, int, float] | None = None
+        weak: tuple[Candidate, int, float] | None = None
+        for start in range(len(buf) - self.MIN_LOCK_WORDS + 1):
+            window = buf[start:]
+            ranked = self.index.rank(window, max_candidates=32)
             if not ranked:
                 continue
             best = ranked[0]
@@ -229,23 +273,112 @@ class Tracker:
             runner_up_score = runner_up.score if runner_up else 0.0
             runner_up_matches = runner_up.matched_words if runner_up else 0
             margin = best.score - runner_up_score
-            strong_match_count = best.matched_words >= max(self.MIN_LOCK_WORDS, len(buf) - 2)
+            strong_match_count = best.matched_words >= max(self.MIN_LOCK_WORDS, len(window) - 2)
             clear_match_advantage = best.matched_words >= runner_up_matches + self.LOCK_MATCH_ADVANTAGE
+            # A weak candidate is never shown — it only seeds a pending guess
+            # that a later continuation can confirm.
+            if weak is None and best.score >= 0.60 and best.matched_words >= max(3, len(window) - 3):
+                weak = (best, len(window), margin)
             if best.score < self.LOCK_SCORE and not strong_match_count:
                 continue
             if margin < self.LOCK_MARGIN and not clear_match_advantage:
                 continue
-            self.locked = True
-            self.pos = best.flat_idx + len(buf)
-            self.confidence = min(1.0, best.score * 0.8 + margin * 0.2)
-            self._detect_buf.clear()
-            return Event(
-                EventType.LOCKED,
-                self.pos,
-                detail=f"locked at {self.index.location_str(best.flat_idx)}",
-                confidence=self.confidence,
+            # A long exact run is distinctive evidence on its own; fuzzier
+            # matches must contain a rare trigram.
+            exact_run = best.matched_words == len(window) and len(window) >= 5 and best.score >= 0.9
+            strict = (
+                best.score >= self.FINAL_LOCK_SCORE
+                and strong_match_count
+                and (margin >= self.FINAL_LOCK_MARGIN or clear_match_advantage)
+                and (exact_run or self._has_distinctive_ngram(best.flat_idx, window))
             )
+            if strict:
+                return self._lock(best, len(window), margin, via="strict")
+            if soft is None:
+                soft = (best, len(window), margin)
+        if soft is not None:
+            self._last_detect_found_candidate = True
+            best, n, margin = soft
+            if self._pending_lock is not None and self._detect_version > self._pending_lock[2]:
+                prev_idx, prev_n, _ = self._pending_lock
+                start_agrees = abs(best.flat_idx - prev_idx) <= self.PENDING_AGREE_WORDS
+                end_agrees = abs((best.flat_idx + n) - (prev_idx + prev_n)) <= self.PENDING_AGREE_WORDS
+                if start_agrees or end_agrees:
+                    return self._lock(best, n, margin, confirmed=True, via="agree")
+            self._pending_lock = (best.flat_idx, n, self._detect_version)
+            self._pending_misses = 0
+            return None
+        if weak is not None:
+            self._last_detect_found_candidate = True
+            if self._pending_lock is None:
+                best, n, _ = weak
+                self._pending_lock = (best.flat_idx, n, self._detect_version)
+                self._pending_misses = 0
+            return None
+        self._last_detect_found_candidate = self._pending_lock is not None
+        if self._pending_lock is not None:
+            self._pending_misses += 1
+            if self._pending_misses >= self.PENDING_MAX_MISSES:
+                self._pending_lock = None
+                self._last_detect_found_candidate = False
         return None
+
+    def _pending_continuation(self) -> Event | None:
+        if self._pending_lock is None:
+            return None
+        prev_idx, prev_n, stored_version = self._pending_lock
+        delta = self._detect_version - stored_version
+        if delta < 2 or delta > len(self._detect_buf):
+            return None
+        new_words = self._detect_buf[-delta:]
+        anchor = prev_idx + prev_n
+        best_drift: tuple[float, int, int] | None = None
+        for drift in (-1, 0, 1):
+            start = anchor + drift
+            if start < 0 or start + len(new_words) > len(self.index.flat_words):
+                continue
+            canonical = self.index.flat_words[start : start + len(new_words)]
+            sims = [
+                1.0 if heard == expected else SequenceMatcher(None, heard, expected).ratio()
+                for heard, expected in zip(new_words, canonical)
+            ]
+            matched = sum(1 for s in sims if s >= 0.72)
+            score = sum(sims) / len(sims)
+            if score >= 0.68 and matched >= max(2, len(new_words) - 2):
+                if best_drift is None or score > best_drift[0]:
+                    best_drift = (score, start, matched)
+        if best_drift is None:
+            return None
+        score, start, matched = best_drift
+        return self._lock(
+            Candidate(prev_idx, score, matched),
+            start + len(new_words) - prev_idx,
+            margin=0.1,
+            confirmed=True,
+            via="continuation",
+        )
+
+    def _lock(self, best: Candidate, n: int, margin: float, confirmed: bool = False, via: str = "") -> Event:
+        self.locked = True
+        self.pos = best.flat_idx + n
+        self.confidence = min(1.0, best.score * 0.8 + margin * 0.2 + (0.1 if confirmed else 0.0))
+        self._detect_buf.clear()
+        self._pending_lock = None
+        self._pending_misses = 0
+        detail = f"locked at {self.index.location_str(best.flat_idx)} [{via}]"
+        if confirmed:
+            detail += " (confirmed across utterances)"
+        return Event(EventType.LOCKED, self.pos, detail=detail, confidence=self.confidence)
+
+    def _has_distinctive_ngram(self, flat_idx: int, window: list[str]) -> bool:
+        """True if the matched window contains at least one exact trigram that
+        is rare in the Quran — common-phrase chains alone never justify a lock."""
+        for i in range(len(window) - 2):
+            trigram = tuple(window[i : i + 3])
+            canonical = tuple(self.index.flat_words[flat_idx + i : flat_idx + i + 3])
+            if trigram == canonical and len(self.index.ngrams.get(trigram, [])) <= self.DISTINCTIVE_NGRAM_MAX:
+                return True
+        return False
 
     def _detect_short(self) -> Event | None:
         """Lock on a short utterance only when the match is exact and unambiguous
@@ -254,6 +387,7 @@ class Tracker:
         if not buf:
             return None
         ranked = self.index.rank(buf, max_candidates=256)
+        self._last_detect_found_candidate = bool(ranked)
         if not ranked:
             return None
         best = ranked[0]
@@ -277,6 +411,8 @@ class Tracker:
         self.pos = best.flat_idx + len(buf)
         self.confidence = best.score
         self._detect_buf.clear()
+        self._pending_lock = None
+        self._pending_misses = 0
         return Event(
             EventType.LOCKED,
             self.pos,
@@ -344,6 +480,8 @@ class Tracker:
         self._tentative = [_TentativeCandidate(pos=c.flat_idx + len(buf)) for c in openers]
         self._tentative_words = 0
         self._tentative_unmatched = 0
+        self._pending_lock = None
+        self._pending_misses = 0
         self._detect_buf.clear()
         verse = self.index.verse_of(chosen.flat_idx)
         return Event(

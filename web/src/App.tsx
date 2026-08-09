@@ -38,6 +38,7 @@ export default function App() {
   const [verse, setVerse] = useState<VersePayload | null>(null);
   const [issueVerse, setIssueVerse] = useState<VersePayload | null>(null);
   const [state, setState] = useState("idle");
+  const [detectHint, setDetectHint] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [inferenceToken, setInferenceToken] = useState<string | null>(null);
@@ -134,6 +135,7 @@ export default function App() {
     setVerse(null);
     setIssueVerse(null);
     setState("idle");
+    setDetectHint(null);
     setSessionNotice(null);
     setInferenceToken(null);
     setPendingStart(false);
@@ -213,6 +215,7 @@ export default function App() {
     switch (event.type) {
       case "state":
         setState(event.state);
+        setDetectHint(event.state === "detecting" ? (event.payload.detail ?? null) : null);
         if (event.payload.detail === "session_jump_blocked") {
           setSessionNotice("للاِنتقال إلى موضع بعيد، أوقف الجلسة وابدأ جلسة جديدة.");
         }
@@ -305,6 +308,7 @@ export default function App() {
     if (resumePos === undefined) {
       setVerse(null);
       setState("listening");
+      setDetectHint(null);
     }
     // On a resume, let the server's start response set the state instead of
     // flashing "listening" over a session that is actually still locked.
@@ -355,6 +359,7 @@ export default function App() {
       setVerse(null);
       setIssueVerse(null);
       setState("idle");
+      setDetectHint(null);
       setSessionNotice(null);
       setInferenceToken(null);
       setPendingStart(false);
@@ -445,6 +450,7 @@ export default function App() {
         <VerseDisplay
           verse={issueVerse ?? verse}
           state={state}
+          detectHint={detectHint}
         />
 
         {error && (

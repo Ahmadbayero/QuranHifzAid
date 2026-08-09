@@ -210,6 +210,35 @@ def test_tentative_opening_shows_baqarah_then_resolves_without_jump_block():
     assert session.state == SessionState.LOCKED
 
 
+def test_detecting_hint_repeat_when_nothing_matches():
+    session = _session()
+    events = session.accept_hypothesis(1, "قطار سيارة طائرة باخرة", final=True)
+    hint = next(event for event in events if event.type == MessageType.STATE)
+    assert hint.state == SessionState.DETECTING
+    assert hint.payload["detail"] == "detecting_repeat"
+
+
+def test_detecting_hint_more_when_candidate_pending():
+    session = _session()
+    # High-scoring but ambiguous opener (Fatiha 1:2 appears in several surahs):
+    # a lead exists, so the user should be asked for more words, not to repeat.
+    events = session.accept_hypothesis(1, "الحمد لله رب العالمين", final=True)
+    hint = next(event for event in events if event.type == MessageType.STATE)
+    assert hint.state == SessionState.DETECTING
+    assert hint.payload["detail"] == "detecting_more"
+
+
+def test_detecting_hint_not_repeated_and_transitions():
+    session = _session()
+    first = session.accept_hypothesis(1, "قطار سيارة طائرة باخرة", final=True)
+    assert any(event.type == MessageType.STATE for event in first)
+    second = session.accept_hypothesis(1, "حاسوب ثلاجة مروحة", final=True)
+    assert not any(event.type == MessageType.STATE for event in second)  # same hint: silent
+    third = session.accept_hypothesis(1, "الحمد لله رب العالمين", final=True)
+    hints = [event for event in third if event.type == MessageType.STATE]
+    assert hints and hints[0].payload["detail"] == "detecting_more"  # repeat -> more
+
+
 class _FakeVAD:
     def __init__(self, prob: float):
         self.prob = prob

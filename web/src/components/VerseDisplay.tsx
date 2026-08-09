@@ -5,9 +5,10 @@ import { t, isRTL } from "../lib/i18n";
 interface Props {
   verse: VersePayload | null;
   state: string;
+  detectHint?: string | null;
 }
 
-export function VerseDisplay({ verse, state }: Props) {
+export function VerseDisplay({ verse, state, detectHint }: Props) {
   const words = useMemo(() => {
     if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
@@ -28,7 +29,10 @@ export function VerseDisplay({ verse, state }: Props) {
     switch (state) {
       case "idle": return t(["state", "idle"]);
       case "listening": return t(["state", "listening"]);
-      case "detecting": return t(["state", "detecting"]);
+      case "detecting":
+        if (detectHint === "detecting_more") return t(["state", "detectingMore"]);
+        if (detectHint === "detecting_repeat") return t(["state", "detectingRepeat"]);
+        return t(["state", "detecting"]);
       case "locked": return t(["state", "locked"]);
       case "correcting": return t(["state", "correcting"]);
       case "lost": return t(["state", "lost"]);
