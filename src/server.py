@@ -20,7 +20,7 @@ from jose import jwt, JWTError
 
 from asr import ASR
 from inference import AudioJob, AudioWindowBuffer, InferenceSession, StreamingConfig
-from protocol import ClientControl, MessageType, SessionEvent, SessionState
+from protocol import ClientControl, MessageType, SessionEvent, SessionMode, SessionState
 from quran_index import QuranIndex
 
 logging.basicConfig(level=logging.DEBUG)
@@ -163,6 +163,20 @@ async def correction_clip(surah: int, ayah: int, word_index: int):
     raise HTTPException(status_code=404, detail="correction audio not found")
 
 
+@app.get("/api/quran/metadata")
+async def quran_metadata():
+    index = get_index()
+    return {"surahs": index.surah_summaries(), "juz": index.juz_summaries()}
+
+
+@app.get("/api/quran/surahs/{surah}/ayahs")
+async def quran_surah_ayahs(surah: int):
+    try:
+        return {"surah": surah, "ayahs": get_index().surah_ayahs(surah)}
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 def _transcribe_sync(audio: np.ndarray) -> str:
     return get_asr().transcribe(audio)
 
@@ -228,10 +242,18 @@ async def websocket_endpoint(
         next_job = None
         try:
             async with transcribe_lock:
-                if session.epoch != job.epoch or session.state in {SessionState.IDLE, SessionState.CORRECTING}:
+                if session.epoch != job.epoch or session.state in {
+                    SessionState.IDLE,
+                    SessionState.CORRECTING,
+                    SessionState.APP_RECITING,
+                }:
                     return
                 text = await _transcribe(job.audio)
-                if session.epoch != job.epoch or session.state in {SessionState.IDLE, SessionState.CORRECTING}:
+                if session.epoch != job.epoch or session.state in {
+                    SessionState.IDLE,
+                    SessionState.CORRECTING,
+                    SessionState.APP_RECITING,
+                }:
                     return
                 logger.debug("transcribed: %r (final=%s)", text, job.final)
                 events = session.accept_hypothesis(job.epoch, text, final=job.final)
@@ -274,8 +296,22 @@ async def websocket_endpoint(
                     epoch += 1
                     audio_buffer.reset()
                     queued_job = None
-                    events = session.start(epoch, resume_position=control.resume_position)
-                    logger.info("session started, epoch=%d resume_pos=%s", epoch, control.resume_position)
+                    try:
+                        events = session.start(
+                            epoch,
+                            resume_position=control.resume_position,
+                            settings=control.settings,
+                            resume=control.resume,
+                        )
+                    except ValueError as exc:
+                        await ws.send_json({"type": "error", "detail": str(exc)})
+                        continue
+                    logger.info(
+                        "session started, epoch=%d mode=%s resume_pos=%s",
+                        epoch,
+                        session.settings.mode,
+                        control.resume_position,
+                    )
                     listening_start = time.monotonic()
                     await send_events(events)
                 elif control.action == "stop":
@@ -303,17 +339,29 @@ async def websocket_endpoint(
                     pending_job = None
                     events = session.correction_ended(control.epoch)
                     await send_events(events)
+                elif control.action == "app_recitation_ended":
+                    queued_job = None
+                    audio_buffer.reset()
+                    if pending_job and not pending_job.done():
+                        pending_job.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await pending_job
+                    pending_job = None
+                    events = session.app_recitation_ended(control.epoch)
+                    await send_events(events)
                 elif control.action == "reset":
                     epoch += 1
                     audio_buffer.reset()
                     queued_job = None
-                    session.tracker.reset()
-                    session.stabilizer.reset()
-                    events = session.start(epoch)
+                    try:
+                        events = session.start(epoch, settings=control.settings or session.settings)
+                    except ValueError as exc:
+                        await ws.send_json({"type": "error", "detail": str(exc)})
+                        continue
                     await send_events(events)
 
             elif bytes_data:
-                if session.state == SessionState.IDLE:
+                if session.state in {SessionState.IDLE, SessionState.APP_RECITING}:
                     continue
                 if len(bytes_data) > MAX_AUDIO_CHUNK_BYTES:
                     await ws.send_json({"type": "error", "detail": "audio chunk is too large"})

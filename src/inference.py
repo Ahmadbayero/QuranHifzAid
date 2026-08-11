@@ -1,13 +1,15 @@
+import random
 import time
 from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 
 from normalize import words as normalize_words
-from protocol import MessageType, SessionEvent, SessionState
+from protocol import MessageType, ResumeContext, SessionEvent, SessionMode, SessionSettings, SessionState
 from quran_index import QuranIndex
 from streaming import HypothesisStabilizer
-from r2 import correction_clip_url
+from r2 import ayah_clips, correction_clip_url, whole_ayah_clip_urls
 from tracker import Event, EventType, Tracker
 from vad import FRAME_SAMPLES, SileroVAD
 
@@ -17,6 +19,18 @@ def _correction_audio_url(surah: int, ayah: int, word_index: int) -> str:
     if url:
         return url
     return f"/api/corrections/{surah}/{ayah}/{word_index}"
+
+
+def _whole_ayah_audio_urls(surah: int, ayah: int) -> list[str]:
+    """Every clip of the ayah in playback order — whole-ayah recitation is the
+    sequence of its word-window clips, so long ayahs play in full."""
+    urls = whole_ayah_clip_urls(surah, ayah)
+    if urls:
+        return urls
+    return [
+        f"/api/corrections/{surah}/{ayah}/{clip['word_start_index']}"
+        for clip in ayah_clips(surah, ayah)
+    ]
 
 
 @dataclass(frozen=True)
@@ -145,38 +159,152 @@ class InferenceSession:
         self._repeat_correction_count = 0
         self._repeat_correction_words = 3
         self._detect_hint: str | None = None
+        self.settings = SessionSettings()
+        self._app_recitation: dict[str, int | str] | None = None
+        self._user_ayah_end: int | None = None
+        self._quiz_span: dict | None = None
+        self._quiz_remaining = 0
+        self._last_prompt_verse_index: int | None = None
 
-    def start(self, epoch: int, resume_position: int | None = None) -> list[SessionEvent]:
+    def start(
+        self,
+        epoch: int,
+        resume_position: int | None = None,
+        settings: SessionSettings | None = None,
+        resume: ResumeContext | None = None,
+    ) -> list[SessionEvent]:
         self.epoch = epoch
         self.sequence = 0
+        self._reset_runtime()
+        self.settings = resume.settings if resume is not None else (settings or SessionSettings())
+        self.settings.validate()
+        if resume is not None:
+            return self._start_from_resume(resume)
+        if resume_position is not None:
+            if not 0 <= resume_position < len(self.index):
+                raise ValueError(f"resume position {resume_position} is outside the Quran index")
+            return self._start_user_at(resume_position, "tracking")
+        if self.settings.mode == SessionMode.NORMAL:
+            if self.settings.auto_detect:
+                return [self._event(MessageType.STATE, {"detail": "listening"})]
+            return self._start_user_at(self._settings_flat_position(), "selected_start")
+        if self.settings.mode == SessionMode.INTERACTIVE:
+            if self.settings.starter == "app":
+                return [self._app_recitation_event(self._settings_flat_position(), kind="interactive")]
+            return self._start_user_at(self._settings_flat_position(), "selected_start")
+        return self._next_quiz_round()
+
+    def _reset_runtime(self) -> None:
         self.state = SessionState.LISTENING
         self.stabilizer.reset()
+        self.tracker.reset()
         self.correction_position = None
+        self.last_position = None
+        self.furthest_position = None
         self._recent_heard = []
         self._correction_heard = []
         self._repeat_correction_pos = None
         self._repeat_correction_count = 0
         self._detect_hint = None
-        if resume_position is not None and 0 <= resume_position < len(self.index):
-            self.tracker.reset()
-            self.tracker.pos = resume_position
-            self.tracker.locked = True
-            self.tracker.confidence = 0.5
-            self.last_position = resume_position
-            self.furthest_position = resume_position
-            self.state = SessionState.LOCKED
-            return [self._event(MessageType.STATE, {"detail": "tracking"})]
+        self._app_recitation = None
+        self._user_ayah_end = None
+        self._quiz_span = None
+        self._quiz_remaining = 0
+        self._last_prompt_verse_index = None
+
+    def _settings_flat_position(self) -> int:
+        if self.settings.start_surah is None or self.settings.start_ayah is None:
+            raise ValueError("a starting surah and ayah are required")
+        return self.index.flat_index_at(self.settings.start_surah, self.settings.start_ayah)
+
+    def _start_user_at(self, flat_idx: int, detail: str) -> list[SessionEvent]:
+        self._lock_tracker_at(flat_idx)
+        self._user_ayah_end = self.index.ayah_end_flat_idx(flat_idx)
+        return [self._event(MessageType.POSITION, self.index.verse_payload(flat_idx) | {"detail": detail})]
+
+    def _lock_tracker_at(self, flat_idx: int) -> None:
         self.tracker.reset()
-        self.last_position = None
-        self.furthest_position = None
-        return [self._event(MessageType.STATE, {"detail": "listening"})]
+        self.tracker.pos = min(max(flat_idx, 0), len(self.index))
+        self.tracker.locked = True
+        self.tracker.confidence = 0.5
+        self.last_position = min(self.tracker.pos, len(self.index) - 1)
+        self.furthest_position = self.last_position
+        self.state = SessionState.LOCKED
+
+    def _start_from_resume(self, resume: ResumeContext) -> list[SessionEvent]:
+        position = resume.position
+        if self.settings.mode == SessionMode.NORMAL:
+            if position is not None:
+                return self._start_user_at(position, "tracking")
+            return [self._event(MessageType.STATE, {"detail": "listening"})]
+        if position is None or not 0 <= position < len(self.index):
+            raise ValueError("interactive and quiz sessions require a resume position")
+        if self.settings.mode == SessionMode.INTERACTIVE:
+            if resume.phase == "app":
+                return [self._app_recitation_event(position, kind="interactive")]
+            return self._start_user_at(position, "tracking")
+        self._prepare_quiz_span()
+        if resume.phase == "app":
+            self._quiz_remaining = self.settings.passage_ayahs
+            self._last_prompt_verse_index = self.index.flat_pos[position].verse_idx
+            return [self._app_recitation_event(position, kind="quiz")]
+        self._quiz_remaining = max(1, resume.round_progress)
+        return self._start_user_at(position, "tracking")
+
+    def _prepare_quiz_span(self) -> dict:
+        self._quiz_span = self.index.resolve_span(
+            self.settings.range_type, self.settings.range_start, self.settings.range_end
+        )
+        return self._quiz_span
+
+    def _next_quiz_round(self) -> list[SessionEvent]:
+        span = self._prepare_quiz_span()
+        prompts = self.index.prompt_locations_span(
+            self.settings.range_type,
+            self.settings.range_start,
+            self.settings.range_end,
+            self.settings.passage_ayahs,
+        )
+        if not prompts:
+            raise ValueError("the selected quiz range is too short for the chosen passage length")
+        candidates = [p for p in prompts if p["verse_index"] != self._last_prompt_verse_index]
+        prompt = random.choice(candidates or prompts)
+        self._last_prompt_verse_index = int(prompt["verse_index"])
+        self._quiz_remaining = self.settings.passage_ayahs
+        event = self._app_recitation_event(int(prompt["flat_index"]), kind="quiz")
+        event.payload["range"] = {
+            "type": span["type"],
+            "start": span["start"],
+            "end": span["end"],
+        }
+        return [event]
+
+    def _app_recitation_event(self, flat_idx: int, kind: Literal["interactive", "quiz"]) -> SessionEvent:
+        if not 0 <= flat_idx < len(self.index):
+            raise ValueError("app recitation position is outside the Quran index")
+        next_user_position = self.index.ayah_end_flat_idx(flat_idx)
+        self.state = SessionState.APP_RECITING
+        self._app_recitation = {
+            "position": flat_idx,
+            "next_user_position": next_user_position,
+            "kind": kind,
+        }
+        payload = self.index.verse_payload(flat_idx)
+        payload.update(
+            {
+                "detail": kind,
+                "audio_urls": _whole_ayah_audio_urls(payload["surah"], payload["ayah"]),
+                "round_progress": self._quiz_remaining if kind == "quiz" else 0,
+            }
+        )
+        return self._event(MessageType.APP_RECITATION, payload)
 
     def stop(self) -> list[SessionEvent]:
         self.state = SessionState.IDLE
         return [self._event(MessageType.STATE, {"detail": "stopped"})]
 
     def accept_hypothesis(self, epoch: int, text: str, final: bool = False) -> list[SessionEvent]:
-        if epoch != self.epoch or self.state == SessionState.IDLE:
+        if epoch != self.epoch or self.state in {SessionState.IDLE, SessionState.APP_RECITING}:
             return []
         normalized = normalize_words(text)
         if self.state == SessionState.CORRECTING:
@@ -230,7 +358,7 @@ class InferenceSession:
                     return redetected
         if not events and not self.tracker.locked:
             return self._detecting_events()
-        return events
+        return self._with_mode_progress(events)
 
     def _detecting_events(self) -> list[SessionEvent]:
         """Pre-lock state with a user-actionable hint: 'repeat' when nothing in
@@ -258,7 +386,7 @@ class InferenceSession:
             if event is not None:
                 self._repeat_correction_pos = None
                 self._repeat_correction_count = 0
-                return self._translate([event])
+                return self._with_mode_progress(self._translate([event]))
         self.tracker.correction_completed()
         if self.correction_position is not None and self._repeat_correction_count >= 2:
             # Escape hatch: the same correction was already issued twice — move
@@ -275,9 +403,53 @@ class InferenceSession:
                 confidence=self.tracker.confidence,
             )])
             events.append(self._event(MessageType.STATE, {"detail": "tracking"}))
-            return events
+            return self._with_mode_progress(events)
         self.state = SessionState.LOCKED if self.tracker.locked else SessionState.LISTENING
-        return [self._event(MessageType.STATE, {"detail": "tracking"})]
+        return self._with_mode_progress([self._event(MessageType.STATE, {"detail": "tracking"})])
+
+    def app_recitation_ended(self, epoch: int) -> list[SessionEvent]:
+        if epoch != self.epoch or self.state != SessionState.APP_RECITING or self._app_recitation is None:
+            return []
+        active = self._app_recitation
+        self._app_recitation = None
+        self.stabilizer.reset()
+        self._recent_heard = []
+        next_position = int(active["next_user_position"])
+        if next_position >= len(self.index):
+            self.state = SessionState.IDLE
+            return [self._event(MessageType.STATE, {"detail": "quran_end"})]
+        self._lock_tracker_at(next_position)
+        self._user_ayah_end = self.index.ayah_end_flat_idx(next_position)
+        return [
+            self._event(MessageType.STATE, {"detail": "user_turn"}),
+            self._event(MessageType.POSITION, self.index.verse_payload(next_position) | {"detail": "user_turn"}),
+        ]
+
+    def _with_mode_progress(self, events: list[SessionEvent]) -> list[SessionEvent]:
+        if (
+            self.settings.mode == SessionMode.NORMAL
+            or self.state != SessionState.LOCKED
+            or self._user_ayah_end is None
+            or self.tracker.pos < self._user_ayah_end
+            or any(event.type == MessageType.CORRECTION for event in events)
+        ):
+            return events
+        if self.settings.mode == SessionMode.INTERACTIVE:
+            next_position = self._user_ayah_end
+            self._user_ayah_end = None
+            if next_position >= len(self.index):
+                self.state = SessionState.IDLE
+                events.append(self._event(MessageType.STATE, {"detail": "quran_end"}))
+                return events
+            events.append(self._app_recitation_event(next_position, kind="interactive"))
+            return events
+        self._quiz_remaining = max(0, self._quiz_remaining - 1)
+        if self._quiz_remaining > 0:
+            self._user_ayah_end = self.index.ayah_end_flat_idx(self._user_ayah_end)
+            return events
+        self._user_ayah_end = None
+        events.extend(self._next_quiz_round())
+        return events
 
     def _translate(self, events: list[Event]) -> list[SessionEvent]:
         result: list[SessionEvent] = []
@@ -336,6 +508,8 @@ class InferenceSession:
                 "tentative": event.tentative,
             }
         )
+        if self.settings.mode == SessionMode.QUIZ:
+            payload["round_progress"] = self._quiz_remaining
         return self._event(message_type, payload)
 
     def _note_correction(self, flat_idx: int, word_count: int) -> None:
@@ -362,6 +536,8 @@ class InferenceSession:
             self._repeat_correction_count = 0
 
     def _candidate_within_session_window(self, candidate_pos: int, word_count: int) -> bool:
+        if self.settings.mode == SessionMode.QUIZ and self._quiz_span is not None:
+            return self._quiz_span["start_flat_index"] <= candidate_pos < self._quiz_span["end_flat_index"]
         if self.furthest_position is None:
             return True
         reference = self.last_position if self.last_position is not None else self.furthest_position

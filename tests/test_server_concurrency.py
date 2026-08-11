@@ -81,15 +81,18 @@ def test_websocket_queues_final_job_while_partial_is_running(monkeypatch):
             self.state = server.SessionState.IDLE
             self.tracker = SimpleNamespace(reset=lambda: None)
             self.stabilizer = SimpleNamespace(reset=lambda: None)
+            self.settings = SimpleNamespace(mode=server.SessionMode.NORMAL)
 
         def _event(self, message_type, payload):
             self.sequence += 1
             return server.SessionEvent(message_type, self.epoch, self.sequence, self.state, payload)
 
-        def start(self, epoch, resume_position=None):
+        def start(self, epoch, resume_position=None, settings=None, resume=None):
             self.epoch = epoch
             self.sequence = 0
             self.state = server.SessionState.LISTENING
+            if settings is not None:
+                self.settings = settings
             return [self._event(server.MessageType.STATE, {"detail": "listening"})]
 
         def stop(self):
@@ -105,6 +108,9 @@ def test_websocket_queues_final_job_while_partial_is_running(monkeypatch):
             return [self._event(server.MessageType.STATE, {"detail": "detecting"})]
 
         def correction_ended(self, epoch):
+            return []
+
+        def app_recitation_ended(self, epoch):
             return []
 
     async def fake_transcribe(audio):

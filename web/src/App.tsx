@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, MicOff, AlertCircle, Loader2 } from "lucide-react";
-import { useWebSocket, useAudioCapture, useInternetQuality } from "./hooks/useWebSocket";
+import { AlertCircle, Loader2 } from "lucide-react";
+import { useWebSocket, useAudioCapture, useInternetQuality, type ControlExtra } from "./hooks/useWebSocket";
 import { VerseDisplay } from "./components/VerseDisplay";
 import { SubscriptionBar } from "./components/SubscriptionBar";
 import { AuthScreen } from "./components/AuthScreen";
@@ -11,18 +11,25 @@ import { StatusToasts } from "./components/StatusToasts";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { UserMenu } from "./components/UserMenu";
 import { SubscriptionModal } from "./components/SubscriptionModal";
+import { SessionControls } from "./components/SessionControls";
+import { SessionSettingsModal } from "./components/SessionSettingsModal";
+import { SurahNavigator } from "./components/SurahNavigator";
 import { useAuth } from "./hooks/useAuth";
 import { getMe, requestInferenceSession, decodeJwtExp, type Entitlement } from "./lib/api";
+import { fetchQuranMetadata, fetchSurahAyahs } from "./lib/quran";
+import { defaultSettings } from "./lib/session";
 import { t } from "./lib/i18n";
-import type { ServerEvent, VersePayload } from "./types";
+import type { QuranMetadata, ServerEvent, SessionMode, SessionSettings, SurahSummary, VersePayload } from "./types";
 
+// Mic capture stays open during a session, but PCM is only streamed while the
+// user is expected to be reciting — never during app playback or idle.
 function recordingStateEnabled(state: string) {
-  return state !== "idle";
+  return state !== "idle" && state !== "app_reciting";
 }
 
 const INFERENCE_API_BASE = import.meta.env.VITE_API_BASE ?? window.location.origin;
 
-function resolveCorrectionAudioUrl(audioUrl?: string) {
+function resolveAudioUrl(audioUrl?: string) {
   if (!audioUrl) return null;
   return new URL(audioUrl, INFERENCE_API_BASE).toString();
 }
@@ -39,6 +46,7 @@ export default function App() {
   const [issueVerse, setIssueVerse] = useState<VersePayload | null>(null);
   const [state, setState] = useState("idle");
   const [detectHint, setDetectHint] = useState<string | null>(null);
+  const [turnHint, setTurnHint] = useState<string | null>(null);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [entitlement, setEntitlement] = useState<Entitlement | null>(null);
   const [inferenceToken, setInferenceToken] = useState<string | null>(null);
@@ -50,25 +58,42 @@ export default function App() {
   const [onboardingDone, setOnboardingDone] = useState(
     () => localStorage.getItem("qha_onboarding_done") === "1",
   );
+
+  const [mode, setMode] = useState<SessionMode>("normal");
+  const [settingsByMode, setSettingsByMode] = useState<Record<SessionMode, SessionSettings>>({
+    normal: defaultSettings("normal"),
+    interactive: defaultSettings("interactive"),
+    quiz: defaultSettings("quiz"),
+  });
+  const [showModeSettings, setShowModeSettings] = useState(false);
+  const [showNavigator, setShowNavigator] = useState(false);
+  const [metadata, setMetadata] = useState<QuranMetadata | null>(null);
+  const [previewVerse, setPreviewVerse] = useState<VersePayload | null>(null);
+
   const lastEpochRef = useRef(0);
   const lastFlatIndexRef = useRef<number | null>(null);
+  const lastVerseRef = useRef<VersePayload | null>(null);
+  const quizRemainingRef = useRef(0);
   const isReconnectRef = useRef(false);
   const refreshTimerRef = useRef<number>(0);
-  const correctionAudioRef = useRef<HTMLAudioElement | null>(null);
-  const sendControlRef = useRef<(action: string, ep?: number, resumePosition?: number) => void>(() => {});
+  const sessionAudioRef = useRef<HTMLAudioElement | null>(null);
+  const stateRef = useRef("idle");
+  stateRef.current = state;
+  const appliedSettingsRef = useRef<SessionSettings>(defaultSettings("normal"));
+  const sendControlRef = useRef<(action: string, ep?: number, extra?: ControlExtra) => void>(() => {});
   const stopCaptureRef = useRef<() => void>(() => {});
   const sessionChecksEnabled = fetchingToken || pendingStart || state !== "idle";
   const internetQuality = useInternetQuality(INFERENCE_API_BASE, sessionChecksEnabled);
 
-  const getCorrectionAudio = useCallback(() => {
-    if (!correctionAudioRef.current) {
-      correctionAudioRef.current = new Audio();
+  const getSessionAudio = useCallback(() => {
+    if (!sessionAudioRef.current) {
+      sessionAudioRef.current = new Audio();
     }
-    return correctionAudioRef.current;
+    return sessionAudioRef.current;
   }, []);
 
-  const stopCorrectionAudio = useCallback(() => {
-    const audio = correctionAudioRef.current;
+  const stopSessionAudio = useCallback(() => {
+    const audio = sessionAudioRef.current;
     if (audio) {
       audio.pause();
       audio.onended = null;
@@ -79,8 +104,8 @@ export default function App() {
   // Safari blocks programmatic play() unless the element was previously
   // allowed by a user gesture. Call this synchronously inside a click handler
   // to bless the shared element before any awaits consume the activation.
-  const unlockCorrectionAudio = useCallback(() => {
-    const audio = getCorrectionAudio();
+  const unlockSessionAudio = useCallback(() => {
+    const audio = getSessionAudio();
     if (audio.dataset.unlocked === "1") return;
     audio.onended = null;
     audio.onerror = null;
@@ -90,7 +115,7 @@ export default function App() {
       audio.currentTime = 0;
       audio.dataset.unlocked = "1";
     }).catch(() => {});
-  }, [getCorrectionAudio]);
+  }, [getSessionAudio]);
 
   useEffect(() => {
     if (user) {
@@ -100,6 +125,13 @@ export default function App() {
       setInferenceToken(null);
       setPendingStart(false);
     }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchQuranMetadata()
+      .then(setMetadata)
+      .catch((err) => console.error("Failed to load Quran metadata:", err));
   }, [user]);
 
   // Show the welcome guide once per user when they first reach the homescreen.
@@ -123,48 +155,115 @@ export default function App() {
     }
   }, []);
 
-  // Quota ran out mid-session (server closed the socket) or the token refresh
-  // was rejected with no_quota: stop everything and prompt for more minutes.
-  const handleQuotaExhausted = useCallback(() => {
-    stopCorrectionAudio();
+  const refreshPreview = useCallback((settings: SessionSettings) => {
+    const needsPreview =
+      (settings.mode === "normal" && !settings.auto_detect) || settings.mode === "interactive";
+    if (!needsPreview || settings.start_surah === null || settings.start_ayah === null) {
+      setPreviewVerse(null);
+      return;
+    }
+    const { start_surah, start_ayah } = settings;
+    fetchSurahAyahs(start_surah)
+      .then((ayahs) => {
+        const ayah = ayahs.find((a) => a.ayah === start_ayah) ?? ayahs[0];
+        if (!ayah) return;
+        setPreviewVerse({
+          surah: ayah.surah,
+          surah_name: ayah.surah_name,
+          ayah: ayah.ayah,
+          text: ayah.text,
+          word_index: -1,
+          flat_index: ayah.start_flat_index,
+        });
+      })
+      .catch((err) => console.error("Failed to load verse preview:", err));
+  }, []);
+
+  // Full runtime reset: stops mic + audio, tells the server to stop, and clears
+  // every piece of tracker/mode state so nothing leaks into the next session.
+  const resetSession = useCallback((refreshEntitlement = false) => {
+    stopSessionAudio();
     stopCaptureRef.current();
     sendControlRef.current("stop");
     lastEpochRef.current = 0;
     lastFlatIndexRef.current = null;
+    lastVerseRef.current = null;
+    quizRemainingRef.current = 0;
     isReconnectRef.current = false;
     setVerse(null);
     setIssueVerse(null);
     setState("idle");
     setDetectHint(null);
+    setTurnHint(null);
     setSessionNotice(null);
     setInferenceToken(null);
     setPendingStart(false);
-    setShowSubscriptionModal(true);
-    getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
-  }, [stopCorrectionAudio]);
+    if (refreshEntitlement) {
+      getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
+    }
+  }, [stopSessionAudio]);
 
-  const playCorrectionAudio = useCallback((event: ServerEvent) => {
-    const correctionUrl = resolveCorrectionAudioUrl(event.payload.audio_url);
-    if (!correctionUrl) {
-      sendControlRef.current("correction_ended", event.epoch);
+  // Quota ran out mid-session (server closed the socket) or the token refresh
+  // was rejected with no_quota: stop everything and prompt for more minutes.
+  const handleQuotaExhausted = useCallback(() => {
+    resetSession(true);
+    setShowSubscriptionModal(true);
+  }, [resetSession]);
+
+  const playSessionAudio = useCallback((
+    event: ServerEvent,
+    endedAction: "correction_ended" | "app_recitation_ended",
+  ) => {
+    // Whole-ayah playback is a playlist of the ayah's clips; corrections are
+    // a single word-window clip. Both resolve to the same sequential player.
+    const urls = (event.payload.audio_urls?.length
+      ? event.payload.audio_urls
+      : event.payload.audio_url
+        ? [event.payload.audio_url]
+        : []
+    )
+      .map((u) => resolveAudioUrl(u))
+      .filter((u): u is string => Boolean(u));
+    if (!urls.length) {
+      sendControlRef.current(endedAction, event.epoch);
       return;
     }
 
-    stopCorrectionAudio();
-    const audio = getCorrectionAudio();
+    stopSessionAudio();
+    const audio = getSessionAudio();
+    let index = 0;
+    let finished = false;
+    const finish = (failed = false) => {
+      if (finished) return;
+      finished = true;
+      audio.onended = null;
+      audio.onerror = null;
+      if (failed) {
+        setSessionNotice(t(["turns", "audioFailed"]));
+      }
+      sendControlRef.current(endedAction, event.epoch);
+    };
+    const playClip = () => {
+      audio.src = urls[index];
+      audio.play().catch((playbackError) => {
+        console.error("Session audio playback was blocked:", playbackError);
+        finish(true);
+      });
+    };
     audio.onended = () => {
-      sendControlRef.current("correction_ended", event.epoch);
+      index += 1;
+      if (index >= urls.length) {
+        finish();
+      } else {
+        playClip();
+      }
     };
     audio.onerror = () => {
-      console.error("Correction audio playback failed:", correctionUrl);
-      sendControlRef.current("correction_ended", event.epoch);
+      console.error("Session audio playback failed:", audio.src);
+      finish(true);
     };
-    audio.src = correctionUrl;
-    audio.play().catch((playbackError) => {
-      console.error("Correction audio playback was blocked:", playbackError);
-      sendControlRef.current("correction_ended", event.epoch);
-    });
-  }, [getCorrectionAudio, stopCorrectionAudio]);
+    playClip();
+  }, [getSessionAudio, stopSessionAudio]);
 
   // Deduped: the quota-close handler and the socket's onclose auth-failure
   // path can race to refresh — share one in-flight mint.
@@ -202,7 +301,7 @@ export default function App() {
       // The 10-minute server window closed mid-session. Re-mint silently
       // and resume where we left off; only truly exhausted balances fall
       // through to the paywall (no_quota inside refreshInferenceToken).
-      stopCorrectionAudio();
+      stopSessionAudio();
       isReconnectRef.current = true;
       lastEpochRef.current = 0;
       setPendingStart(true);
@@ -217,22 +316,36 @@ export default function App() {
         setState(event.state);
         setDetectHint(event.state === "detecting" ? (event.payload.detail ?? null) : null);
         if (event.payload.detail === "session_jump_blocked") {
-          setSessionNotice("للاِنتقال إلى موضع بعيد، أوقف الجلسة وابدأ جلسة جديدة.");
+          setSessionNotice(t(["app", "sessionJumpBlocked"]));
+        }
+        if (event.payload.detail === "quran_end") {
+          setSessionNotice(t(["turns", "quranEnd"]));
+        }
+        if (event.payload.detail === "user_turn") {
+          setTurnHint(t(["turns", "yourTurn"]));
         }
         if (event.state === "listening" || event.state === "detecting" || event.state === "idle") {
           setIssueVerse(null);
+          setTurnHint(null);
         }
         if (event.state === "listening" || event.state === "locked") {
           setSessionNotice(null);
         }
-        if (event.state !== "correcting") {
-          stopCorrectionAudio();
+        if (event.state !== "correcting" && event.state !== "app_reciting") {
+          stopSessionAudio();
         }
         break;
       case "position":
         setState(event.state);
         setVerse(event.payload);
+        lastVerseRef.current = event.payload;
         lastFlatIndexRef.current = event.payload.flat_index;
+        if (typeof event.payload.round_progress === "number") {
+          quizRemainingRef.current = event.payload.round_progress;
+        }
+        if (event.payload.detail === "user_turn") {
+          setTurnHint(t(["turns", "yourTurn"]));
+        }
         setSessionNotice(null);
         if (event.state === "locked") {
           setIssueVerse(null);
@@ -243,13 +356,29 @@ export default function App() {
         setState(event.state);
         setVerse(event.payload);
         setIssueVerse(event.payload);
+        lastVerseRef.current = event.payload;
         lastFlatIndexRef.current = event.payload.flat_index;
         break;
       case "correction":
         setState(event.state);
         setVerse(event.payload);
         setIssueVerse(event.payload);
-        playCorrectionAudio(event);
+        lastVerseRef.current = event.payload;
+        lastFlatIndexRef.current = event.payload.flat_index;
+        playSessionAudio(event, "correction_ended");
+        break;
+      case "app_recitation":
+        setState("app_reciting");
+        setVerse(event.payload);
+        setIssueVerse(null);
+        lastVerseRef.current = event.payload;
+        lastFlatIndexRef.current = event.payload.flat_index;
+        if (typeof event.payload.round_progress === "number") {
+          quizRemainingRef.current = event.payload.round_progress;
+        }
+        setTurnHint(event.payload.detail === "quiz" ? t(["turns", "quizPrompt"]) : t(["turns", "appTurn"]));
+        setSessionNotice(null);
+        playSessionAudio(event, "app_recitation_ended");
         break;
       case "error":
         console.error("Server error:", event.payload.detail);
@@ -260,7 +389,7 @@ export default function App() {
         }
         break;
     }
-  }, [playCorrectionAudio, stopCorrectionAudio, refreshInferenceToken]);
+  }, [playSessionAudio, stopSessionAudio, refreshInferenceToken]);
 
   const ensureInferenceToken = useCallback(async () => {
     if (inferenceToken) return inferenceToken;
@@ -303,17 +432,30 @@ export default function App() {
     if (!pendingStart || status !== "connected") {
       return;
     }
-    const resumePos = isReconnectRef.current ? (lastFlatIndexRef.current ?? undefined) : undefined;
-    isReconnectRef.current = false;
-    if (resumePos === undefined) {
+    const settings = appliedSettingsRef.current;
+    let extra: ControlExtra = { settings };
+    if (isReconnectRef.current) {
+      isReconnectRef.current = false;
+      const position = lastVerseRef.current?.flat_index ?? lastFlatIndexRef.current;
+      if (position !== null && position !== undefined) {
+        extra = {
+          resume: {
+            settings,
+            position,
+            phase: stateRef.current === "app_reciting" ? "app" : "user",
+            round_progress: quizRemainingRef.current,
+          },
+        };
+      }
+    } else {
       setVerse(null);
+      setIssueVerse(null);
       setState("listening");
       setDetectHint(null);
+      setTurnHint(null);
     }
-    // On a resume, let the server's start response set the state instead of
-    // flashing "listening" over a session that is actually still locked.
     setSessionNotice(null);
-    sendControl("start", undefined, resumePos);
+    sendControl("start", undefined, extra);
     if (!recording) {
       start();
     }
@@ -335,7 +477,7 @@ export default function App() {
   const preparing =
     (fetchingToken && state === "idle") ||
     (pendingStart && !recording) ||
-    (state !== "idle" && !recording);
+    (state !== "idle" && state !== "app_reciting" && !recording);
 
   useEffect(() => {
     if (!preparing) {
@@ -346,38 +488,70 @@ export default function App() {
     return () => clearTimeout(t);
   }, [preparing]);
 
-  useEffect(() => () => stopCorrectionAudio(), [stopCorrectionAudio]);
+  useEffect(() => () => stopSessionAudio(), [stopSessionAudio]);
 
   const handleToggle = useCallback(async () => {
     if (recording) {
-      stopCorrectionAudio();
-      stop();
-      sendControl("stop");
-      lastEpochRef.current = 0;
-      lastFlatIndexRef.current = null;
-      isReconnectRef.current = false;
-      setVerse(null);
-      setIssueVerse(null);
-      setState("idle");
-      setDetectHint(null);
-      setSessionNotice(null);
-      setInferenceToken(null);
-      setPendingStart(false);
-      getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
+      resetSession(true);
     } else {
-      unlockCorrectionAudio();
+      unlockSessionAudio();
       const token = await ensureInferenceToken();
       if (!token && !inferenceToken) return;
       lastEpochRef.current = 0;
       lastFlatIndexRef.current = null;
+      lastVerseRef.current = null;
+      quizRemainingRef.current = 0;
       isReconnectRef.current = false;
       setVerse(null);
       setIssueVerse(null);
       setState("idle");
       setSessionNotice(null);
+      setTurnHint(null);
       setPendingStart(true);
     }
-  }, [recording, start, stop, sendControl, inferenceToken, ensureInferenceToken, stopCorrectionAudio, unlockCorrectionAudio]);
+  }, [recording, inferenceToken, ensureInferenceToken, resetSession, unlockSessionAudio]);
+
+  // Selecting a mode always opens its settings; any live session stops first.
+  const handleModeSelect = useCallback((nextMode: SessionMode) => {
+    if (stateRef.current !== "idle" || recording) {
+      resetSession();
+    }
+    setMode(nextMode);
+    appliedSettingsRef.current = settingsByMode[nextMode];
+    refreshPreview(settingsByMode[nextMode]);
+    setShowModeSettings(true);
+  }, [recording, resetSession, settingsByMode, refreshPreview]);
+
+  const handleApplySettings = useCallback((settings: SessionSettings) => {
+    setSettingsByMode((current) => ({ ...current, [settings.mode]: settings }));
+    appliedSettingsRef.current = settings;
+    setShowModeSettings(false);
+    refreshPreview(settings);
+  }, [refreshPreview]);
+
+  // Picking a surah from the navigator stops any live session and targets the
+  // new surah in the current mode's settings (ayah 1 / single-surah range).
+  const handleNavigatorSelect = useCallback((surah: SurahSummary) => {
+    if (stateRef.current !== "idle" || recording) {
+      resetSession();
+    }
+    setSettingsByMode((current) => {
+      const settings = { ...current[mode] };
+      if (settings.mode === "quiz") {
+        settings.range_type = "surah";
+        settings.range_start = surah.number;
+        settings.range_end = surah.number;
+      } else {
+        settings.auto_detect = false;
+        settings.start_surah = surah.number;
+        settings.start_ayah = 1;
+      }
+      appliedSettingsRef.current = settings;
+      refreshPreview(settings);
+      return { ...current, [mode]: settings };
+    });
+    setShowModeSettings(true);
+  }, [mode, recording, resetSession, refreshPreview]);
 
   if (loading) {
     return (
@@ -402,6 +576,12 @@ export default function App() {
   }
 
   const hasQuota = entitlement ? entitlement.total_remaining > 0 : false;
+  const displayVerse = issueVerse ?? verse ?? (state === "idle" ? previewVerse : null);
+  const locationLabel = displayVerse
+    ? `${displayVerse.surah_name} — ${displayVerse.surah}:${displayVerse.ayah}`
+    : metadata
+      ? t(["navigator", "title"])
+      : null;
 
   return (
     <div className="relative min-h-screen bg-cream flex flex-col">
@@ -412,12 +592,12 @@ export default function App() {
         internetLatencyMs={internetQuality.latencyMs}
       />
 
-      <header className="sticky top-0 z-40 w-full bg-cream/80 backdrop-blur-md border-b border-stone-700/60 px-4 py-3">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
+      <header className="sticky top-0 z-40 w-full bg-cream/80 backdrop-blur-md border-b border-stone-700/60 px-3 sm:px-4 py-3">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <AppLogo size={32} />
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
             <ThemeToggle />
             <UserMenu entitlement={entitlement} />
           </div>
@@ -446,11 +626,32 @@ export default function App() {
         />
       )}
 
+      {showModeSettings && (
+        <SessionSettingsModal
+          settings={settingsByMode[mode]}
+          metadata={metadata}
+          onApply={handleApplySettings}
+          onCancel={() => setShowModeSettings(false)}
+        />
+      )}
+
+      {showNavigator && metadata && (
+        <SurahNavigator
+          surahs={metadata.surahs}
+          currentSurah={displayVerse?.surah ?? null}
+          onSelect={handleNavigatorSelect}
+          onClose={() => setShowNavigator(false)}
+        />
+      )}
+
       <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center px-4 pb-8">
         <VerseDisplay
-          verse={issueVerse ?? verse}
+          verse={displayVerse}
           state={state}
           detectHint={detectHint}
+          turnHint={turnHint}
+          locationLabel={locationLabel}
+          onLocationClick={metadata ? () => setShowNavigator(true) : undefined}
         />
 
         {error && (
@@ -479,18 +680,14 @@ export default function App() {
           </div>
         )}
 
-        <button
-          onClick={handleToggle}
-          disabled={!hasQuota || preparing}
-          className={`mt-8 flex items-center gap-3 px-8 py-4 rounded-full text-lg font-semibold shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 ${
-            recording
-              ? "bg-red-500 hover:bg-red-600 text-white shadow-red-900/50"
-              : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-900/50"
-          }`}
-        >
-          {recording ? <MicOff size={24} /> : <Mic size={24} />}
-          {recording ? t(["app", "stop"]) : t(["app", "startReciting"])}
-        </button>
+        <SessionControls
+          mode={mode}
+          recording={recording}
+          preparing={preparing}
+          disabled={!hasQuota}
+          onModeSelect={handleModeSelect}
+          onToggle={handleToggle}
+        />
       </main>
     </div>
   );

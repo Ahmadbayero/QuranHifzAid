@@ -8,6 +8,43 @@ from pathlib import Path
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "quran.json"
 NGRAM = 3
 
+# Canonical start (surah, ayah) of each of the 30 ajza (Hafs/Madinah standard).
+# Juz 30 runs to the end of the Quran (114:6).
+JUZ_STARTS: dict[int, tuple[int, int]] = {
+    1: (1, 1),
+    2: (2, 142),
+    3: (2, 253),
+    4: (3, 93),
+    5: (4, 24),
+    6: (4, 148),
+    7: (5, 82),
+    8: (6, 111),
+    9: (7, 88),
+    10: (8, 41),
+    11: (9, 93),
+    12: (11, 6),
+    13: (12, 53),
+    14: (15, 1),
+    15: (17, 1),
+    16: (18, 75),
+    17: (21, 1),
+    18: (23, 1),
+    19: (25, 21),
+    20: (27, 56),
+    21: (29, 46),
+    22: (33, 31),
+    23: (36, 28),
+    24: (39, 32),
+    25: (41, 47),
+    26: (46, 1),
+    27: (51, 31),
+    28: (58, 1),
+    29: (67, 1),
+    30: (78, 1),
+}
+NUM_JUZ = 30
+NUM_SURAHS = 114
+
 
 @dataclass(frozen=True)
 class Position:
@@ -30,10 +67,23 @@ class QuranIndex:
         # flat word list with positions
         self.flat_words: list[str] = []
         self.flat_pos: list[Position] = []
+        # flat index of the first word of each verse (parallel to self.verses)
+        self.verse_starts: list[int] = []
+        # (surah, ayah) -> verse index
+        self.location_index: dict[tuple[int, int], int] = {}
         for vi, v in enumerate(self.verses):
+            self.verse_starts.append(len(self.flat_words))
+            self.location_index[(int(v["surah"]), int(v["ayah"]))] = vi
             for wi, w in enumerate(v["norm"].split()):
                 self.flat_words.append(w)
                 self.flat_pos.append(Position(vi, wi))
+        # surah number -> [first verse index, ayah count, surah name]
+        self._surah_spans: dict[int, list[int]] = {}
+        for vi, v in enumerate(self.verses):
+            surah = int(v["surah"])
+            if surah not in self._surah_spans:
+                self._surah_spans[surah] = [vi, 0]
+            self._surah_spans[surah][1] += 1
         # n-gram -> list of flat indices where the n-gram starts
         self.ngrams: dict[tuple[str, ...], list[int]] = defaultdict(list)
         self.word_positions: dict[str, list[int]] = defaultdict(list)
@@ -132,9 +182,8 @@ class QuranIndex:
 
     def ayah_start_flat_idx_for_verse(self, verse_idx: int) -> int:
         """Return the flat index of the first word in verse *verse_idx*."""
-        for i, p in enumerate(self.flat_pos):
-            if p.verse_idx == verse_idx:
-                return i
+        if 0 <= verse_idx < len(self.verse_starts):
+            return self.verse_starts[verse_idx]
         return 0
 
     def verse_payload(self, flat_idx: int) -> dict:
@@ -159,6 +208,161 @@ class QuranIndex:
             "flat_index": bounded,
             "next_verse": next_verse,
         }
+
+    # ---------------------------------------------------------------- metadata
+    def verse_index_at(self, surah: int, ayah: int) -> int:
+        """Return the verse index for a (surah, ayah) location.
+
+        Raises ValueError if the location does not exist in the data.
+        """
+        verse_idx = self.location_index.get((int(surah), int(ayah)))
+        if verse_idx is None:
+            raise ValueError(f"Unknown Quran location {surah}:{ayah}")
+        return verse_idx
+
+    def flat_index_at(self, surah: int, ayah: int) -> int:
+        """Return the flat index of the first word of the ayah at (surah, ayah)."""
+        return self.verse_starts[self.verse_index_at(surah, ayah)]
+
+    def location_payload(self, surah: int, ayah: int) -> dict:
+        """Exact verse payload plus flat position for a (surah, ayah) location."""
+        flat_idx = self.flat_index_at(surah, ayah)
+        payload = self.verse_payload(flat_idx)
+        payload["verse_index"] = self.flat_pos[flat_idx].verse_idx
+        return payload
+
+    def surah_summaries(self) -> list[dict]:
+        """Summary of every surah: number, name, ayah count, first flat index."""
+        summaries = []
+        for surah in sorted(self._surah_spans):
+            first_verse_idx, ayah_count = self._surah_spans[surah]
+            summaries.append(
+                {
+                    "number": surah,
+                    "name": self.verses[first_verse_idx]["surah_name"],
+                    "ayah_count": ayah_count,
+                    "start_flat_index": self.verse_starts[first_verse_idx],
+                }
+            )
+        return summaries
+
+    def surah_ayahs(self, surah: int) -> list[dict]:
+        """All ayahs of one surah with verse index and verse-start flat index."""
+        span = self._surah_spans.get(int(surah))
+        if span is None:
+            raise ValueError(f"Unknown surah {surah}")
+        first_verse_idx, ayah_count = span
+        return [
+            {
+                "surah": v["surah"],
+                "surah_name": v["surah_name"],
+                "ayah": v["ayah"],
+                "text": v["text"],
+                "verse_index": vi,
+                "start_flat_index": self.verse_starts[vi],
+            }
+            for vi, v in enumerate(self.verses[first_verse_idx : first_verse_idx + ayah_count], start=first_verse_idx)
+        ]
+
+    def juz_bounds(self, juz: int) -> dict:
+        """Inclusive start/end (surah, ayah) bounds of one juz (1-30)."""
+        juz = int(juz)
+        if juz not in JUZ_STARTS:
+            raise ValueError(f"Juz must be between 1 and {NUM_JUZ}, got {juz}")
+        start = JUZ_STARTS[juz]
+        if juz < NUM_JUZ:
+            next_start_verse_idx = self.verse_index_at(*JUZ_STARTS[juz + 1])
+            end_verse = self.verses[next_start_verse_idx - 1]
+        else:
+            end_verse = self.verses[-1]
+        return {
+            "juz": juz,
+            "start": {"surah": start[0], "ayah": start[1]},
+            "end": {"surah": end_verse["surah"], "ayah": end_verse["ayah"]},
+        }
+
+    def juz_summaries(self) -> list[dict]:
+        """Inclusive (surah, ayah) bounds for all 30 ajza."""
+        return [self.juz_bounds(juz) for juz in range(1, NUM_JUZ + 1)]
+
+    def resolve_range(self, range_type: str, number: int) -> dict:
+        """Resolve a 'surah' or 'juz' range to inclusive, ordered bounds.
+
+        Returns start/end locations plus verse and flat indices. The
+        end_flat_index is exclusive so words can be sliced directly.
+        """
+        if range_type == "surah":
+            span = self._surah_spans.get(int(number))
+            if span is None:
+                raise ValueError(f"Unknown surah {number}")
+            start_verse_idx, ayah_count = span
+            end_verse_idx = start_verse_idx + ayah_count - 1
+        elif range_type == "juz":
+            bounds = self.juz_bounds(number)
+            start_verse_idx = self.verse_index_at(bounds["start"]["surah"], bounds["start"]["ayah"])
+            end_verse_idx = self.verse_index_at(bounds["end"]["surah"], bounds["end"]["ayah"])
+        else:
+            raise ValueError(f"range_type must be 'surah' or 'juz', got {range_type!r}")
+        start_verse = self.verses[start_verse_idx]
+        end_verse = self.verses[end_verse_idx]
+        return {
+            "type": range_type,
+            "number": int(number),
+            "start": {"surah": start_verse["surah"], "ayah": start_verse["ayah"]},
+            "end": {"surah": end_verse["surah"], "ayah": end_verse["ayah"]},
+            "start_verse_index": start_verse_idx,
+            "end_verse_index": end_verse_idx,
+            "ayah_count": end_verse_idx - start_verse_idx + 1,
+            "start_flat_index": self.verse_starts[start_verse_idx],
+            "end_flat_index": (
+                self.verse_starts[end_verse_idx + 1]
+                if end_verse_idx + 1 < len(self.verses)
+                else len(self.flat_words)
+            ),
+        }
+
+    def prompt_locations(self, range_type: str, number: int, follow_ayahs: int) -> list[dict]:
+        """Locations in a single surah/juz usable as quiz prompts."""
+        return self.prompt_locations_span(range_type, number, number, follow_ayahs)
+
+    def resolve_span(self, range_type: str, start: int, end: int) -> dict:
+        """Resolve an inclusive span of surahs or ajza to verse/word bounds."""
+        start_range = self.resolve_range(range_type, start)
+        end_range = self.resolve_range(range_type, end)
+        if start_range["start_verse_index"] > end_range["end_verse_index"]:
+            raise ValueError("range start must not be after range end")
+        return {
+            "type": range_type,
+            "start": start,
+            "end": end,
+            "start_location": start_range["start"],
+            "end_location": end_range["end"],
+            "start_verse_index": start_range["start_verse_index"],
+            "end_verse_index": end_range["end_verse_index"],
+            "ayah_count": end_range["end_verse_index"] - start_range["start_verse_index"] + 1,
+            "start_flat_index": start_range["start_flat_index"],
+            "end_flat_index": end_range["end_flat_index"],
+        }
+
+    def prompt_locations_span(self, range_type: str, start: int, end: int, follow_ayahs: int) -> list[dict]:
+        """Locations in a span with enough following ayahs inside that span."""
+        if follow_ayahs < 0:
+            raise ValueError(f"follow_ayahs must be >= 0, got {follow_ayahs}")
+        resolved = self.resolve_span(range_type, start, end)
+        last_prompt_verse_idx = resolved["end_verse_index"] - follow_ayahs
+        return [
+            {
+                "surah": v["surah"],
+                "surah_name": v["surah_name"],
+                "ayah": v["ayah"],
+                "verse_index": vi,
+                "flat_index": self.verse_starts[vi],
+            }
+            for vi, v in enumerate(
+                self.verses[resolved["start_verse_index"] : last_prompt_verse_idx + 1],
+                start=resolved["start_verse_index"],
+            )
+        ]
 
     def __len__(self) -> int:
         return len(self.flat_words)

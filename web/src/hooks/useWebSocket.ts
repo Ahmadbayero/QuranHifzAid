@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ServerEvent, SessionState } from "../types";
+import type { ResumeContext, ServerEvent, SessionSettings, SessionState } from "../types";
 import { decodeJwtExp } from "../lib/api";
 
 type ConnectionStatus = "disconnected" | "connecting" | "connected" | "error";
 type IndicatorStatus = "unknown" | "good" | "poor";
+
+export interface ControlExtra {
+  resumePosition?: number;
+  settings?: SessionSettings;
+  resume?: ResumeContext;
+}
 
 interface InternetQuality {
   status: IndicatorStatus;
@@ -187,12 +193,18 @@ export function useWebSocket(
   }, [token, hasToken, connect]);
 
   const sendControl = useCallback(
-    (action: string, ep?: number, resumePosition?: number) => {
+    (action: string, ep?: number, extra?: ControlExtra) => {
       const ws = wsRef.current;
       if (ws && ws.readyState === WebSocket.OPEN) {
         const msg: Record<string, unknown> = { action, epoch: ep ?? epoch, sample_rate: 16000 };
-        if (resumePosition !== undefined) {
-          msg.resume_position = resumePosition;
+        if (extra?.resumePosition !== undefined) {
+          msg.resume_position = extra.resumePosition;
+        }
+        if (extra?.settings) {
+          msg.settings = extra.settings;
+        }
+        if (extra?.resume) {
+          msg.resume = extra.resume;
         }
         ws.send(JSON.stringify(msg));
       }

@@ -51,19 +51,46 @@ def presigned_url(key: str, expires: int | None = None) -> str | None:
     )
 
 
-def correction_clip_url(surah: int, ayah: int, word_index: int) -> str | None:
-    """Presigned URL for the correction clip covering the given word index."""
+@lru_cache(maxsize=1)
+def _manifest() -> dict:
     import json
     from pathlib import Path
 
     manifest_path = Path(__file__).resolve().parent.parent / "data" / "word_timings.json"
     if not manifest_path.exists():
-        return presigned_url(f"{surah:03d}{ayah:03d}_000.wav")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    entry = manifest.get("entries", {}).get(f"{surah}:{ayah}")
-    if not entry or "clips" not in entry:
-        return presigned_url(f"{surah:03d}{ayah:03d}_000.wav")
-    for clip_info in entry["clips"]:
-        if clip_info["word_start_index"] <= word_index <= clip_info["word_end_index"]:
+        return {}
+    return json.loads(manifest_path.read_text(encoding="utf-8"))
+
+
+def ayah_clips(surah: int, ayah: int) -> list[dict]:
+    """Ordered clips ({file, word_start_index, word_end_index}) for one ayah.
+
+    Short ayahs have a single clip; long ayahs are split into several, and
+    playing them back-to-back reproduces the whole ayah.
+    """
+    entry = _manifest().get("entries", {}).get(f"{surah}:{ayah}")
+    clips = entry.get("clips") if entry else None
+    if not clips:
+        return [{"file": f"{surah:03d}{ayah:03d}_000.wav", "word_start_index": 0}]
+    return sorted(clips, key=lambda c: c["word_start_index"])
+
+
+def correction_clip_url(surah: int, ayah: int, word_index: int) -> str | None:
+    """Presigned URL for the correction clip covering the given word index."""
+    clips = ayah_clips(surah, ayah)
+    for clip_info in clips:
+        if clip_info["word_start_index"] <= word_index <= clip_info.get("word_end_index", word_index):
             return presigned_url(clip_info["file"])
-    return presigned_url(f"{surah:03d}{ayah:03d}_000.wav")
+    return presigned_url(clips[0]["file"])
+
+
+def whole_ayah_clip_urls(surah: int, ayah: int) -> list[str] | None:
+    """Presigned URLs for every clip of the ayah, in playback order.
+
+    App-recitation turns in interactive/quiz modes play the whole ayah by
+    sequencing these; corrections keep using single word-window clips.
+    Returns None when R2 is not configured.
+    """
+    if _client() is None:
+        return None
+    return [url for clip in ayah_clips(surah, ayah) if (url := presigned_url(clip["file"]))]

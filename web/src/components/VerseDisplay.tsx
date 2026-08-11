@@ -1,20 +1,25 @@
 import { useMemo, type CSSProperties } from "react";
 import type { VersePayload } from "../types";
 import { t, isRTL } from "../lib/i18n";
+import { SurahNavigatorTrigger } from "./SurahNavigator";
 
 interface Props {
   verse: VersePayload | null;
   state: string;
   detectHint?: string | null;
+  turnHint?: string | null;
+  locationLabel?: string | null;
+  onLocationClick?: () => void;
 }
 
-export function VerseDisplay({ verse, state, detectHint }: Props) {
+export function VerseDisplay({ verse, state, detectHint, turnHint, locationLabel, onLocationClick }: Props) {
   const words = useMemo(() => {
     if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
   }, [verse]);
 
   const currentWord = verse?.word_index ?? -1;
+  const appReciting = state === "app_reciting";
 
   const stateColors: Record<string, string> = {
     idle: "text-stone-400",
@@ -23,6 +28,7 @@ export function VerseDisplay({ verse, state, detectHint }: Props) {
     locked: "text-emerald-400",
     correcting: "text-red-400",
     lost: "text-orange-400",
+    app_reciting: "text-sky-400",
   };
 
   const stateLabel = (() => {
@@ -36,18 +42,27 @@ export function VerseDisplay({ verse, state, detectHint }: Props) {
       case "locked": return t(["state", "locked"]);
       case "correcting": return t(["state", "correcting"]);
       case "lost": return t(["state", "lost"]);
+      case "app_reciting": return t(["state", "app_reciting"]);
       default: return state;
     }
   })();
 
   return (
     <div className="flex flex-col items-center gap-6 px-4 py-8 w-full">
-      {verse && (
+      {locationLabel && (
         <div className="text-center">
-          <span className="text-sm font-medium text-stone-400">
-            {verse.surah_name} — {verse.surah}:{verse.ayah}
-          </span>
+          {onLocationClick ? (
+            <SurahNavigatorTrigger label={locationLabel} onOpen={onLocationClick} />
+          ) : (
+            <span className="text-sm font-medium text-stone-400">{locationLabel}</span>
+          )}
         </div>
+      )}
+
+      {turnHint && (
+        <p className="text-xs font-semibold uppercase tracking-wide text-sky-400/90" dir={isRTL ? "rtl" : "ltr"}>
+          {turnHint}
+        </p>
       )}
 
       <div
@@ -60,7 +75,11 @@ export function VerseDisplay({ verse, state, detectHint }: Props) {
           words.map((word, i) => {
             let className = "text-stone-600 select-none";
             let style: CSSProperties = { filter: "blur(3px)" };
-            if (i < currentWord) {
+            if (appReciting) {
+              // The app recites this verse aloud — show it fully.
+              className = "text-stone-200";
+              style = {};
+            } else if (i < currentWord) {
               className = "text-emerald-400";
               style = {};
             } else if (i === currentWord) {
@@ -80,7 +99,7 @@ export function VerseDisplay({ verse, state, detectHint }: Props) {
         )}
       </div>
 
-      {verse?.next_verse && (
+      {!appReciting && verse?.next_verse && (
         <div className="w-full max-w-3xl border-t border-stone-700 pt-5" dir={isRTL ? "rtl" : "ltr"}>
           <p className="mb-2 text-sm font-medium text-stone-400">
             {t(["verse", "nextVerse"])} — {verse.next_verse.surah_name} {verse.next_verse.surah}:{verse.next_verse.ayah}
