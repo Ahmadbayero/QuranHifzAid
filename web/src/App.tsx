@@ -77,6 +77,9 @@ export default function App() {
   const isReconnectRef = useRef(false);
   const refreshTimerRef = useRef<number>(0);
   const sessionAudioRef = useRef<HTMLAudioElement | null>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+  const wakeLockRequestRef = useRef(false);
+  const wakeLockWantedRef = useRef(false);
   const stateRef = useRef("idle");
   stateRef.current = state;
   const appliedSettingsRef = useRef<SessionSettings>(defaultSettings("normal"));
@@ -116,6 +119,40 @@ export default function App() {
       audio.dataset.unlocked = "1";
     }).catch(() => {});
   }, [getSessionAudio]);
+
+  const releaseWakeLock = useCallback(() => {
+    wakeLockWantedRef.current = false;
+    const wakeLock = wakeLockRef.current;
+    wakeLockRef.current = null;
+    if (wakeLock) void wakeLock.release().catch(() => {});
+  }, []);
+
+  const acquireWakeLock = useCallback(async () => {
+    if (
+      !wakeLockWantedRef.current ||
+      wakeLockRef.current ||
+      wakeLockRequestRef.current ||
+      document.visibilityState !== "visible" ||
+      !("wakeLock" in navigator)
+    ) return;
+
+    wakeLockRequestRef.current = true;
+    try {
+      const wakeLock = await navigator.wakeLock.request("screen");
+      if (!wakeLockWantedRef.current) {
+        await wakeLock.release();
+        return;
+      }
+      wakeLockRef.current = wakeLock;
+      wakeLock.addEventListener("release", () => {
+        if (wakeLockRef.current === wakeLock) wakeLockRef.current = null;
+      });
+    } catch {
+      wakeLockRef.current = null;
+    } finally {
+      wakeLockRequestRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -182,6 +219,7 @@ export default function App() {
   // Full runtime reset: stops mic + audio, tells the server to stop, and clears
   // every piece of tracker/mode state so nothing leaks into the next session.
   const resetSession = useCallback((refreshEntitlement = false) => {
+    releaseWakeLock();
     stopSessionAudio();
     stopCaptureRef.current();
     sendControlRef.current("stop");
@@ -201,7 +239,7 @@ export default function App() {
     if (refreshEntitlement) {
       getMe().then((me) => setEntitlement(me.entitlement)).catch(() => {});
     }
-  }, [stopSessionAudio]);
+  }, [releaseWakeLock, stopSessionAudio]);
 
   // Quota ran out mid-session (server closed the socket) or the token refresh
   // was rejected with no_quota: stop everything and prompt for more minutes.
@@ -427,6 +465,27 @@ export default function App() {
     epoch,
   );
   stopCaptureRef.current = stop;
+  const wakeLockActive = fetchingToken || pendingStart || recording || state !== "idle";
+
+  useEffect(() => {
+    wakeLockWantedRef.current = wakeLockActive;
+    if (wakeLockActive) {
+      void acquireWakeLock();
+    } else {
+      releaseWakeLock();
+    }
+  }, [wakeLockActive, acquireWakeLock, releaseWakeLock]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") void acquireWakeLock();
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      releaseWakeLock();
+    };
+  }, [acquireWakeLock, releaseWakeLock]);
 
   useEffect(() => {
     if (!pendingStart || status !== "connected") {
@@ -494,6 +553,8 @@ export default function App() {
     if (recording) {
       resetSession(true);
     } else {
+      wakeLockWantedRef.current = true;
+      void acquireWakeLock();
       unlockSessionAudio();
       const token = await ensureInferenceToken();
       if (!token && !inferenceToken) return;
@@ -509,7 +570,7 @@ export default function App() {
       setTurnHint(null);
       setPendingStart(true);
     }
-  }, [recording, inferenceToken, ensureInferenceToken, resetSession, unlockSessionAudio]);
+  }, [recording, inferenceToken, acquireWakeLock, ensureInferenceToken, resetSession, unlockSessionAudio]);
 
   // Selecting a mode always opens its settings; any live session stops first.
   const handleModeSelect = useCallback((nextMode: SessionMode) => {
