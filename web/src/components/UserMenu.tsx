@@ -84,7 +84,6 @@ export function UserMenu({ entitlement }: { entitlement: Entitlement | null }) {
         className="flex items-center gap-2 rounded-full bg-stone-900 border border-stone-700 pl-1 pr-3 py-1 shadow-sm hover:shadow-md transition-shadow"
       >
         <Avatar size="sm" />
-        <span className="text-sm font-semibold text-stone-200">{remaining}</span>
         <ChevronDown
           size={14}
           className={`text-stone-500 transition-transform ${open ? "rotate-180" : ""}`}

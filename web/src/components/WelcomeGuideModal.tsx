@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { Mic, AudioLines, Lock, RefreshCw, X, Sparkles } from "lucide-react";
+import { BookOpenText, Users, HelpCircle, Lock, RefreshCw, X, Sparkles } from "lucide-react";
 import { AppLogo } from "./AppLogo";
 import { t, isRTL } from "../lib/i18n";
 
@@ -49,7 +49,7 @@ export function WelcomeGuideModal({ onClose }: Props) {
           <div className="space-y-2.5">
             <div className="flex items-start gap-3 rounded-2xl bg-stone-800/60 px-4 py-3">
               <div className="w-9 h-9 rounded-xl bg-emerald-600/15 border border-emerald-600/30 flex items-center justify-center text-emerald-500 shrink-0">
-                <Mic size={17} />
+                <BookOpenText size={17} />
               </div>
               <div>
                 <p className="text-sm font-semibold text-stone-100">{t(["guide", "recap1Title"])}</p>
@@ -58,11 +58,20 @@ export function WelcomeGuideModal({ onClose }: Props) {
             </div>
             <div className="flex items-start gap-3 rounded-2xl bg-stone-800/60 px-4 py-3">
               <div className="w-9 h-9 rounded-xl bg-emerald-600/15 border border-emerald-600/30 flex items-center justify-center text-emerald-500 shrink-0">
-                <AudioLines size={17} />
+                <Users size={17} />
               </div>
               <div>
                 <p className="text-sm font-semibold text-stone-100">{t(["guide", "recap2Title"])}</p>
                 <p className="text-xs text-stone-400 mt-1 leading-5">{t(["guide", "recap2Desc"])}</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 rounded-2xl bg-stone-800/60 px-4 py-3">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600/15 border border-emerald-600/30 flex items-center justify-center text-emerald-500 shrink-0">
+                <HelpCircle size={17} />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-stone-100">{t(["guide", "recap3Title"])}</p>
+                <p className="text-xs text-stone-400 mt-1 leading-5">{t(["guide", "recap3Desc"])}</p>
               </div>
             </div>
           </div>

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from api.supabase_client import get_supabase
@@ -42,14 +42,23 @@ def get_subscription(user_id: str) -> dict | None:
     return sub
 
 
-def _current_quota_window() -> tuple[str, str]:
+def _current_quota_window(sub: dict) -> tuple[str, str]:
     now = datetime.now(timezone.utc)
-    period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    if period_start.month == 12:
-        period_end = period_start.replace(year=period_start.year + 1, month=1)
-    else:
-        period_end = period_start.replace(month=period_start.month + 1)
-    return period_start.isoformat(), period_end.isoformat()
+    start = sub.get("current_period_start")
+    if isinstance(start, str) and start:
+        try:
+            start = datetime.fromisoformat(start.replace("Z", "+00:00"))
+        except ValueError:
+            start = None
+    if isinstance(start, datetime):
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        if start > now:
+            start = now
+        while start + timedelta(days=30) <= now:
+            start += timedelta(days=30)
+        return start.isoformat(), (start + timedelta(days=30)).isoformat()
+    return (now - timedelta(days=30)).isoformat(), now.isoformat()
 
 
 def get_remaining_seconds(user_id: str, email: str | None = None) -> dict:
@@ -60,7 +69,7 @@ def get_remaining_seconds(user_id: str, email: str | None = None) -> dict:
 
     sub = get_subscription(user_id)
     if sub:
-        period_start, period_end = _current_quota_window()
+        period_start, period_end = _current_quota_window(sub)
         res = sb.table("usage_ledger").select("seconds,paid_seconds").eq("user_id", user_id).gte("created_at", period_start).lt("created_at", period_end).execute()
         used = sum(
             r["paid_seconds"] if r.get("paid_seconds") is not None else r["seconds"]

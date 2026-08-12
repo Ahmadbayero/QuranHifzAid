@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:5173"
 
     free_trial_seconds: int = 600
-    monthly_quota_seconds: int = 36000
+    monthly_quota_seconds: int = 86400
 
     cors_origins: list[str] = [
         "http://localhost:5173",

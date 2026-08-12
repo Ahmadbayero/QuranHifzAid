@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Mail, Lock, Loader2, CircleCheckBig, Smartphone } from "lucide-react";
+import { Mail, Lock, Loader2, CircleCheckBig, Smartphone, Sparkles } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { ThemeToggle } from "./ThemeToggle";
 import { AppLogo } from "./AppLogo";
@@ -118,6 +118,13 @@ export function AuthScreen() {
           <AppLogo size={72} className="mx-auto mb-4 shadow-emerald-900/40" />
           <p className="text-stone-400 text-sm mt-2">
             {mode === "signin" ? t(["auth", "signinSubtitle"]) : t(["auth", "signupSubtitle"])}
+          </p>
+        </div>
+
+        <div className="mb-4 flex items-start gap-3 bg-emerald-600/10 border border-emerald-600/30 rounded-xl px-4 py-3" dir={dir}>
+          <Sparkles size={18} className="text-emerald-600 shrink-0 mt-0.5" />
+          <p className="text-stone-200 text-xs leading-5">
+            {t(["auth", "waitlistInfo"])}
           </p>
         </div>
 

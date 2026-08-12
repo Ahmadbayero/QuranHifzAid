@@ -644,7 +644,7 @@ export default function App() {
         />
       )}
 
-      <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center px-4 pb-8">
+      <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center px-4 pb-28 sm:pb-32">
         <VerseDisplay
           verse={displayVerse}
           state={state}
@@ -679,16 +679,16 @@ export default function App() {
                   : t(["app", "enablingMic"])}
           </div>
         )}
-
-        <SessionControls
-          mode={mode}
-          recording={recording}
-          preparing={preparing}
-          disabled={!hasQuota}
-          onModeSelect={handleModeSelect}
-          onToggle={handleToggle}
-        />
       </main>
+
+      <SessionControls
+        mode={mode}
+        recording={recording}
+        preparing={preparing}
+        disabled={!hasQuota}
+        onModeSelect={handleModeSelect}
+        onToggle={handleToggle}
+      />
     </div>
   );
 }

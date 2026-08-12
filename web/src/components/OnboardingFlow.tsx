@@ -1,6 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   BookOpen,
+  BookOpenText,
+  Users,
+  HelpCircle,
   MoonStar,
   Repeat2,
   ChevronRight,
@@ -138,10 +141,14 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   const [answers, setAnswers] = useState<SurveyAnswers>({ hifz: null, murajiah: null, qiyam: null });
   const [copied, setCopied] = useState(false);
   const inApp = useMemo(isInAppBrowser, []);
+  const steps = useMemo(
+    () => (inApp ? STEPS : STEPS.filter((s) => s.type !== "chrome")),
+    [inApp],
+  );
 
-  const step = STEPS[stepIndex];
-  const isLast = stepIndex === STEPS.length - 1;
-  const progress = ((stepIndex + 1) / STEPS.length) * 100;
+  const step = steps[stepIndex];
+  const isLast = stepIndex === steps.length - 1;
+  const progress = ((stepIndex + 1) / steps.length) * 100;
   const dir = isRTL ? "rtl" : "ltr";
 
   const next = () => {
@@ -302,10 +309,10 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   );
 
   const renderPitch = (): ReactNode => {
-    const features: { icon: typeof Mic; key: "recite" | "listen" | "mistakes" | "night" }[] = [
-      { icon: Mic, key: "recite" },
-      { icon: AudioLines, key: "listen" },
-      { icon: ShieldAlert, key: "mistakes" },
+    const features: { icon: typeof Mic; key: "murajaah" | "interactive" | "quiz" | "night" }[] = [
+      { icon: BookOpenText, key: "murajaah" },
+      { icon: Users, key: "interactive" },
+      { icon: HelpCircle, key: "quiz" },
       { icon: MoonStar, key: "night" },
     ];
     return (
@@ -379,7 +386,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
             <span className="w-6 h-6 rounded-full bg-emerald-600/20 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">2</span>
             <span>
               <RichText
-                parts={tParts(["onboarding", "chrome", "step2"], { menu: "⋯" })}
+                parts={tParts(["onboarding", "chrome", "step2"], { menu: "⋮" })}
                 emphasisClass="text-stone-100 font-medium"
               />
             </span>
@@ -392,14 +399,13 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
             <span className="w-6 h-6 rounded-full bg-emerald-600/20 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">4</span>
             <span>
               <RichText
-                parts={tParts(["onboarding", "chrome", "step4"], { share: isRTL ? "مشاركة" : "Share" })}
+                parts={tParts(
+                  ["onboarding", "chrome", "step4"],
+                  { share: isRTL ? "مشاركة" : "Share", menu: "⋮" },
+                )}
                 emphasisClass="text-stone-100 font-medium"
               />
             </span>
-          </li>
-          <li className="flex gap-3">
-            <span className="w-6 h-6 rounded-full bg-emerald-600/20 text-emerald-400 text-xs font-bold flex items-center justify-center shrink-0">5</span>
-            <span>{t(["onboarding", "chrome", "step5"])}</span>
           </li>
         </ol>
         <button
@@ -439,7 +445,7 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
               <div className="w-8" />
             )}
             <span className="text-xs font-medium text-stone-500 tracking-wide">
-              {stepIndex + 1} / {STEPS.length}
+              {stepIndex + 1} / {steps.length}
             </span>
           </div>
           <ThemeToggle />

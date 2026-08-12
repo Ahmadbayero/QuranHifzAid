@@ -319,13 +319,27 @@ export function useAudioCapture(
   const start = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, sampleRate: 16000, echoCancellation: true, noiseSuppression: true },
+        audio: {
+          channelCount: 1,
+          sampleRate: 16000,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
       });
       streamRef.current = stream;
       const ctx = new AudioContext({ sampleRate: 16000 });
       ctxRef.current = ctx;
       await ctx.audioWorklet.addModule(workletURL);
       const source = ctx.createMediaStreamSource(stream);
+      const preamp = ctx.createGain();
+      preamp.gain.value = MIC_PREAMPLIFIER_GAIN;
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -24;
+      compressor.knee.value = 12;
+      compressor.ratio.value = 8;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.25;
       const node = new AudioWorkletNode(ctx, "pcm-processor");
       node.port.onmessage = (e) => {
         const pcm16 = e.data as ArrayBuffer;
@@ -335,7 +349,9 @@ export function useAudioCapture(
       };
       const sink = ctx.createGain();
       sink.gain.value = 0;
-      source.connect(node);
+      source.connect(preamp);
+      preamp.connect(compressor);
+      compressor.connect(node);
       node.connect(sink);
       sink.connect(ctx.destination);
       workletRef.current = node;
@@ -360,6 +376,11 @@ export function useAudioCapture(
 
   return { recording, error, start, stop };
 }
+
+// Software preamp applied before the compressor so recitation is picked up
+// at a usable level even when the phone is lying on a table. The compressor
+// acts as a limiter so louder/close-mic speech does not clip.
+const MIC_PREAMPLIFIER_GAIN = 4;
 
 const workletCode = `
 class PCMProcessor extends AudioWorkletProcessor {

@@ -13,7 +13,7 @@ COPY src/ src/
 ENV PYTHONPATH=/app/src \
     CT2_USE_CUDA=1 \
     ASR_DEVICE=cuda \
-    ASR_MAX_CONCURRENCY=1 \
+    ASR_MAX_CONCURRENCY=3 \
     PORT=80
 
 EXPOSE 80
