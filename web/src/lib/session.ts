@@ -13,6 +13,7 @@ export function defaultSettings(mode: SessionMode): SessionSettings {
     range_start: 114,
     range_end: 114,
     passage_ayahs: 3,
+    show_verse: true,
   };
 }
 
@@ -34,7 +35,7 @@ export function settingsError(settings: SessionSettings, metadata: QuranMetadata
     }
     return null;
   }
-  if (settings.mode === "interactive") {
+  if (settings.mode === "interactive" || settings.mode === "teacher") {
     if (settings.start_surah === null || settings.start_ayah === null) return "start_location_required";
     if (metadata) {
       const surah = metadata.surahs.find((s) => s.number === settings.start_surah);

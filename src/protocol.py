@@ -17,6 +17,7 @@ class SessionMode(StrEnum):
     NORMAL = "normal"
     INTERACTIVE = "interactive"
     QUIZ = "quiz"
+    TEACHER = "teacher"
 
 
 class MessageType(StrEnum):
@@ -60,6 +61,7 @@ class SessionSettings:
     range_start: int = 1
     range_end: int = 1
     passage_ayahs: int = 3
+    show_verse: bool = True
 
     @classmethod
     def from_dict(cls, value: dict[str, Any] | None) -> "SessionSettings":
@@ -85,6 +87,7 @@ class SessionSettings:
             range_start=int(value.get("range_start", 1)),
             range_end=int(value.get("range_end", 1)),
             passage_ayahs=int(value.get("passage_ayahs", 3)),
+            show_verse=bool(value.get("show_verse", True)),
         )
         settings.validate()
         return settings
@@ -95,9 +98,9 @@ class SessionSettings:
                 return
             if self.start_surah is None or self.start_ayah is None:
                 raise ValueError("normal mode requires a starting surah and ayah when auto-detect is off")
-        elif self.mode == SessionMode.INTERACTIVE:
+        elif self.mode in {SessionMode.INTERACTIVE, SessionMode.TEACHER}:
             if self.start_surah is None or self.start_ayah is None:
-                raise ValueError("interactive mode requires a starting surah and ayah")
+                raise ValueError(f"{self.mode.value} mode requires a starting surah and ayah")
         else:
             limit = 30 if self.range_type == "juz" else 114
             if self.range_start < 1 or self.range_end > limit or self.range_start > self.range_end:

@@ -10,9 +10,11 @@ interface Props {
   turnHint?: string | null;
   locationLabel?: string | null;
   onLocationClick?: () => void;
+  /** Teacher mode (default): show the whole verse while the user recites. */
+  revealVerse?: boolean;
 }
 
-export function VerseDisplay({ verse, state, detectHint, turnHint, locationLabel, onLocationClick }: Props) {
+export function VerseDisplay({ verse, state, detectHint, turnHint, locationLabel, onLocationClick, revealVerse }: Props) {
   const words = useMemo(() => {
     if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
@@ -79,6 +81,16 @@ export function VerseDisplay({ verse, state, detectHint, turnHint, locationLabel
               // The app recites this verse aloud — show it fully.
               className = "text-stone-200";
               style = {};
+            } else if (revealVerse) {
+              // Learning the verse: keep it all visible, still highlight
+              // the recitation position.
+              className = "text-stone-200";
+              style = {};
+              if (i < currentWord) {
+                className = "text-emerald-400";
+              } else if (i === currentWord) {
+                className = "text-amber-400 font-bold";
+              }
             } else if (i < currentWord) {
               className = "text-emerald-400";
               style = {};

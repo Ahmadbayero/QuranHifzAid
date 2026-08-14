@@ -64,6 +64,7 @@ export default function App() {
     normal: defaultSettings("normal"),
     interactive: defaultSettings("interactive"),
     quiz: defaultSettings("quiz"),
+    teacher: defaultSettings("teacher"),
   });
   const [showModeSettings, setShowModeSettings] = useState(false);
   const [showNavigator, setShowNavigator] = useState(false);
@@ -82,6 +83,8 @@ export default function App() {
   const wakeLockWantedRef = useRef(false);
   const stateRef = useRef("idle");
   stateRef.current = state;
+  const modeRef = useRef<SessionMode>(mode);
+  modeRef.current = mode;
   const appliedSettingsRef = useRef<SessionSettings>(defaultSettings("normal"));
   const sendControlRef = useRef<(action: string, ep?: number, extra?: ControlExtra) => void>(() => {});
   const stopCaptureRef = useRef<() => void>(() => {});
@@ -194,7 +197,9 @@ export default function App() {
 
   const refreshPreview = useCallback((settings: SessionSettings) => {
     const needsPreview =
-      (settings.mode === "normal" && !settings.auto_detect) || settings.mode === "interactive";
+      (settings.mode === "normal" && !settings.auto_detect) ||
+      settings.mode === "interactive" ||
+      settings.mode === "teacher";
     if (!needsPreview || settings.start_surah === null || settings.start_ayah === null) {
       setPreviewVerse(null);
       return;
@@ -360,7 +365,7 @@ export default function App() {
           setSessionNotice(t(["turns", "quranEnd"]));
         }
         if (event.payload.detail === "user_turn") {
-          setTurnHint(t(["turns", "yourTurn"]));
+          setTurnHint(t(["turns", modeRef.current === "teacher" ? "yourTurnRepeat" : "yourTurn"]));
         }
         if (event.state === "listening" || event.state === "detecting" || event.state === "idle") {
           setIssueVerse(null);
@@ -382,7 +387,7 @@ export default function App() {
           quizRemainingRef.current = event.payload.round_progress;
         }
         if (event.payload.detail === "user_turn") {
-          setTurnHint(t(["turns", "yourTurn"]));
+          setTurnHint(t(["turns", modeRef.current === "teacher" ? "yourTurnRepeat" : "yourTurn"]));
         }
         setSessionNotice(null);
         if (event.state === "locked") {
@@ -414,7 +419,13 @@ export default function App() {
         if (typeof event.payload.round_progress === "number") {
           quizRemainingRef.current = event.payload.round_progress;
         }
-        setTurnHint(event.payload.detail === "quiz" ? t(["turns", "quizPrompt"]) : t(["turns", "appTurn"]));
+        setTurnHint(
+          event.payload.detail === "quiz"
+            ? t(["turns", "quizPrompt"])
+            : event.payload.detail === "teacher"
+              ? t(["turns", "teacherPrompt"])
+              : t(["turns", "appTurn"]),
+        );
         setSessionNotice(null);
         playSessionAudio(event, "app_recitation_ended");
         break;
@@ -713,6 +724,7 @@ export default function App() {
           turnHint={turnHint}
           locationLabel={locationLabel}
           onLocationClick={metadata ? () => setShowNavigator(true) : undefined}
+          revealVerse={mode === "teacher" && settingsByMode.teacher.show_verse}
         />
 
         {error && (

@@ -165,6 +165,38 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
             </>
           )}
 
+          {draft.mode === "teacher" && (
+            <>
+              <div>
+                <label className={labelClass} htmlFor="teacher-surah">{t(["settings", "surah"])}</label>
+                {surahSelect(draft.start_surah, (surah) => setDraft({ ...draft, start_surah: surah, start_ayah: 1 }), "teacher-surah")}
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="teacher-ayah">{t(["settings", "startAyah"])}</label>
+                <select
+                  id="teacher-ayah"
+                  className={selectClass}
+                  value={draft.start_ayah ?? 1}
+                  onChange={(e) => setDraft({ ...draft, start_ayah: Number(e.target.value) })}
+                >
+                  {Array.from({ length: ayahCount }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </div>
+              <label className="flex items-center justify-between rounded-2xl bg-stone-800/60 px-4 py-3 cursor-pointer">
+                <span className="text-sm text-stone-200">{t(["settings", "showVerse"])}</span>
+                <input
+                  type="checkbox"
+                  checked={draft.show_verse}
+                  onChange={(e) => setDraft({ ...draft, show_verse: e.target.checked })}
+                  className="h-4 w-4 accent-emerald-600"
+                />
+              </label>
+              <p className="text-xs text-stone-500 leading-5">{t(["settings", "teacherHint"])}</p>
+            </>
+          )}
+
           {draft.mode === "quiz" && (
             <>
               <div>

@@ -1,4 +1,4 @@
-import { BookOpenText, Users, HelpCircle, Play, Square, Loader2 } from "lucide-react";
+import { BookOpenText, Users, HelpCircle, GraduationCap, Play, Square, Loader2 } from "lucide-react";
 import type { SessionMode } from "../types";
 import { t, isRTL } from "../lib/i18n";
 
@@ -15,6 +15,7 @@ const MODES: { id: SessionMode; icon: typeof BookOpenText; key: string }[] = [
   { id: "normal", icon: BookOpenText, key: "normal" },
   { id: "interactive", icon: Users, key: "interactive" },
   { id: "quiz", icon: HelpCircle, key: "quiz" },
+  { id: "teacher", icon: GraduationCap, key: "teacher" },
 ];
 
 export function SessionControls({ mode, recording, preparing, disabled, onModeSelect, onToggle }: Props) {

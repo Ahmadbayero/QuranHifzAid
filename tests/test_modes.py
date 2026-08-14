@@ -162,6 +162,155 @@ def test_interactive_correction_defers_turn_completion(index):
         assert not any(e.type == MessageType.APP_RECITATION for e in events)
 
 
+# ------------------------------------------------------------------ teacher
+def _teacher_settings(**kwargs) -> SessionSettings:
+    options = {"start_surah": 112, "start_ayah": 1, **kwargs}
+    return SessionSettings(mode=SessionMode.TEACHER, auto_detect=False, **options)
+
+
+def test_teacher_requires_start_location():
+    with pytest.raises(ValueError, match="teacher mode requires a starting surah"):
+        ClientControl.from_dict({"action": "start", "settings": {"mode": "teacher", "auto_detect": False}})
+
+
+def test_show_verse_setting_round_trips():
+    control = ClientControl.from_dict(
+        {"action": "start", "settings": {"mode": "teacher", "start_surah": 112, "start_ayah": 1, "show_verse": False}}
+    )
+    assert control.settings.show_verse is False
+    # Default stays on for learners.
+    control = ClientControl.from_dict(
+        {"action": "start", "settings": {"mode": "teacher", "start_surah": 112, "start_ayah": 1}}
+    )
+    assert control.settings.show_verse is True
+
+
+def test_teacher_app_recites_then_user_repeats_same_ayah(index):
+    session = InferenceSession(index)
+    events = session.start(1, settings=_teacher_settings())
+    prompt = events[0]
+    assert prompt.type == MessageType.APP_RECITATION
+    assert prompt.payload["surah"] == 112 and prompt.payload["ayah"] == 1
+    assert prompt.payload["detail"] == "teacher"
+    assert prompt.payload["audio_urls"]
+    assert session.state == SessionState.APP_RECITING
+
+    # Unlike interactive mode, the user repeats the SAME ayah they just heard.
+    # The lock skips the basmala prefix the index adds to surah openers —
+    # users repeat the ayah content, not necessarily the basmala.
+    ack = session.app_recitation_ended(1)
+    assert any(e.type == MessageType.STATE and e.payload["detail"] == "user_turn" for e in ack)
+    position = next(e for e in ack if e.type == MessageType.POSITION)
+    assert position.payload["surah"] == 112 and position.payload["ayah"] == 1
+    assert session.tracker.pos == index.flat_index_at(112, 1) + 4
+
+    # Correct repetition: the app moves on and recites the NEXT ayah.
+    events = session.accept_hypothesis(1, _verse_words(index, 112, 1), final=True)
+    app_event = next((e for e in events if e.type == MessageType.APP_RECITATION), None)
+    assert app_event is not None
+    assert app_event.payload["surah"] == 112 and app_event.payload["ayah"] == 2
+    assert app_event.payload["detail"] == "teacher"
+    assert session.state == SessionState.APP_RECITING
+
+
+def test_teacher_repeat_without_basmala_passes(index):
+    session = InferenceSession(index)
+    session.start(1, settings=_teacher_settings())
+    session.app_recitation_ended(1)
+    events = session.accept_hypothesis(1, "قل هو الله احد", final=True)
+    app_event = next((e for e in events if e.type == MessageType.APP_RECITATION), None)
+    assert app_event is not None
+    assert app_event.payload["ayah"] == 2
+
+
+def test_teacher_repeat_with_istiatha_preamble_passes(index):
+    # A natural preamble must not derail the session — muraja'ah survives it
+    # via detection gates; teacher mode via the end-of-utterance verdict.
+    session = InferenceSession(index)
+    session.start(1, settings=_teacher_settings())
+    session.app_recitation_ended(1)
+    events = session.accept_hypothesis(
+        1, "اعوذ بالله من الشيطان الرجيم بسم الله الرحمن الرحيم قل هو الله احد", final=True
+    )
+    app_event = next((e for e in events if e.type == MessageType.APP_RECITATION), None)
+    assert app_event is not None
+    assert app_event.payload["surah"] == 112 and app_event.payload["ayah"] == 2
+
+
+def test_teacher_partial_repeat_resumes_without_replay(index):
+    session = InferenceSession(index)
+    session.start(1, settings=_teacher_settings(start_surah=2, start_ayah=2))
+    session.app_recitation_ended(1)
+    # First half of 2:2 — no mistake, just unfinished: resume, don't replay.
+    events = session.accept_hypothesis(1, "ذلك الكتاب لا ريب", final=True)
+    assert not any(e.type == MessageType.APP_RECITATION for e in events)
+    assert session.state == SessionState.LOCKED
+    # Finishing the ayah advances to the app's next recitation.
+    events = session.accept_hypothesis(1, "فيه هدي للمتقين", final=True)
+    app_event = next((e for e in events if e.type == MessageType.APP_RECITATION), None)
+    assert app_event is not None
+    assert app_event.payload["surah"] == 2 and app_event.payload["ayah"] == 3
+
+
+def test_teacher_basmala_only_ayah(index):
+    # 1:1 is entirely the basmala — the content-start skip must not apply.
+    session = InferenceSession(index)
+    session.start(1, settings=_teacher_settings(start_surah=1, start_ayah=1))
+    session.app_recitation_ended(1)
+    assert session.tracker.pos == index.flat_index_at(1, 1)
+    events = session.accept_hypothesis(1, "بسم الله الرحمن الرحيم", final=True)
+    app_event = next((e for e in events if e.type == MessageType.APP_RECITATION), None)
+    assert app_event is not None
+    assert app_event.payload["surah"] == 1 and app_event.payload["ayah"] == 2
+
+
+def test_teacher_mistake_replays_ayah_instead_of_word_correction(index):
+    session = InferenceSession(index)
+    session.start(1, settings=_teacher_settings())
+    session.app_recitation_ended(1)
+
+    # A confirmed mistake needs two consecutive unmatched words at the same
+    # position (MISTAKE_CONFIRM) — one wrong word only raises a suspicion.
+    wrong = _verse_words(index, 112, 1).replace("احد", "زيد بكر", 1)
+    events = session.accept_hypothesis(1, wrong, final=True)
+    replay = next((e for e in events if e.type == MessageType.APP_RECITATION), None)
+    assert replay is not None
+    assert replay.payload["surah"] == 112 and replay.payload["ayah"] == 1
+    # Teacher mode never uses word-window correction clips.
+    assert not any(e.type == MessageType.CORRECTION for e in events)
+    assert session.state == SessionState.APP_RECITING
+
+    # After the replay the user repeats the same ayah again (content start,
+    # basmala skipped).
+    ack = session.app_recitation_ended(1)
+    position = next(e for e in ack if e.type == MessageType.POSITION)
+    assert position.payload["ayah"] == 1
+    assert session.tracker.pos == index.flat_index_at(112, 1) + 4
+
+    # Getting it right afterwards advances to the next ayah.
+    events = session.accept_hypothesis(1, _verse_words(index, 112, 1), final=True)
+    app_event = next((e for e in events if e.type == MessageType.APP_RECITATION), None)
+    assert app_event is not None
+    assert app_event.payload["ayah"] == 2
+
+
+def test_teacher_resume_phases(index):
+    settings = _teacher_settings()
+    session = InferenceSession(index)
+    resume = ResumeContext(settings=settings, position=index.flat_index_at(112, 2), phase="app")
+    events = session.start(5, resume=resume)
+    assert events[0].type == MessageType.APP_RECITATION
+    assert events[0].payload["ayah"] == 2
+    assert events[0].payload["detail"] == "teacher"
+
+    session = InferenceSession(index)
+    resume = ResumeContext(settings=settings, position=index.flat_index_at(112, 2), phase="user")
+    events = session.start(5, resume=resume)
+    position = next(e for e in events if e.type == MessageType.POSITION)
+    assert position.payload["ayah"] == 2
+    assert session.state == SessionState.LOCKED
+
+
 # ------------------------------------------------------------------ quiz
 def test_quiz_prompt_then_fixed_passage_then_next_round(index):
     session = InferenceSession(index)

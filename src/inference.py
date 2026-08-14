@@ -10,7 +10,7 @@ from protocol import MessageType, ResumeContext, SessionEvent, SessionMode, Sess
 from quran_index import QuranIndex
 from streaming import HypothesisStabilizer
 from r2 import ayah_clips, correction_clip_url, whole_ayah_clip_urls
-from tracker import Event, EventType, Tracker
+from tracker import Event, EventType, Tracker, word_similar
 from vad import FRAME_SAMPLES, SileroVAD
 
 
@@ -165,6 +165,8 @@ class InferenceSession:
         self._quiz_span: dict | None = None
         self._quiz_remaining = 0
         self._last_prompt_verse_index: int | None = None
+        self._teacher_ayah_start: int | None = None
+        self._teacher_mistake_pending = False
 
     def start(
         self,
@@ -192,6 +194,9 @@ class InferenceSession:
             if self.settings.starter == "app":
                 return [self._app_recitation_event(self._settings_flat_position(), kind="interactive")]
             return self._start_user_at(self._settings_flat_position(), "selected_start")
+        if self.settings.mode == SessionMode.TEACHER:
+            # Teacher always leads: recite the ayah, then the user repeats it.
+            return [self._app_recitation_event(self._settings_flat_position(), kind="teacher")]
         return self._next_quiz_round()
 
     def _reset_runtime(self) -> None:
@@ -211,13 +216,31 @@ class InferenceSession:
         self._quiz_span = None
         self._quiz_remaining = 0
         self._last_prompt_verse_index = None
+        self._teacher_ayah_start = None
+        self._teacher_mistake_pending = False
 
     def _settings_flat_position(self) -> int:
         if self.settings.start_surah is None or self.settings.start_ayah is None:
             raise ValueError("a starting surah and ayah are required")
         return self.index.flat_index_at(self.settings.start_surah, self.settings.start_ayah)
 
+    def _content_start(self, flat_idx: int) -> int:
+        """First content word of the ayah, skipping the basmala prefix the
+        index adds to surah openers — users repeat the ayah content, and may
+        or may not say the basmala (mirrors Tracker._is_content_start)."""
+        pos = self.index.flat_pos[flat_idx]
+        if pos.word_idx != 0:
+            return flat_idx
+        verse = self.index.verses[pos.verse_idx]
+        words = verse["norm"].split()
+        if verse["ayah"] == 1 and len(words) > 4 and words[:4] == list(Tracker.BASMALA):
+            return flat_idx + 4
+        return flat_idx
+
     def _start_user_at(self, flat_idx: int, detail: str) -> list[SessionEvent]:
+        if self.settings.mode == SessionMode.TEACHER:
+            self._teacher_ayah_start = self.index.ayah_start_flat_idx(flat_idx)
+            flat_idx = self._content_start(flat_idx)
         self._lock_tracker_at(flat_idx)
         self._user_ayah_end = self.index.ayah_end_flat_idx(flat_idx)
         return [self._event(MessageType.POSITION, self.index.verse_payload(flat_idx) | {"detail": detail})]
@@ -238,10 +261,10 @@ class InferenceSession:
                 return self._start_user_at(position, "tracking")
             return [self._event(MessageType.STATE, {"detail": "listening"})]
         if position is None or not 0 <= position < len(self.index):
-            raise ValueError("interactive and quiz sessions require a resume position")
-        if self.settings.mode == SessionMode.INTERACTIVE:
+            raise ValueError("interactive, teacher, and quiz sessions require a resume position")
+        if self.settings.mode in {SessionMode.INTERACTIVE, SessionMode.TEACHER}:
             if resume.phase == "app":
-                return [self._app_recitation_event(position, kind="interactive")]
+                return [self._app_recitation_event(position, kind=self._turn_kind())]
             return self._start_user_at(position, "tracking")
         self._prepare_quiz_span()
         if resume.phase == "app":
@@ -279,10 +302,15 @@ class InferenceSession:
         }
         return [event]
 
-    def _app_recitation_event(self, flat_idx: int, kind: Literal["interactive", "quiz"]) -> SessionEvent:
+    def _turn_kind(self) -> Literal["interactive", "teacher"]:
+        return "teacher" if self.settings.mode == SessionMode.TEACHER else "interactive"
+
+    def _app_recitation_event(self, flat_idx: int, kind: Literal["interactive", "quiz", "teacher"]) -> SessionEvent:
         if not 0 <= flat_idx < len(self.index):
             raise ValueError("app recitation position is outside the Quran index")
-        next_user_position = self.index.ayah_end_flat_idx(flat_idx)
+        # In teacher mode the user repeats the SAME ayah the app just recited;
+        # in interactive/quiz mode the user continues at the NEXT ayah.
+        next_user_position = self._content_start(flat_idx) if kind == "teacher" else self.index.ayah_end_flat_idx(flat_idx)
         self.state = SessionState.APP_RECITING
         self._app_recitation = {
             "position": flat_idx,
@@ -299,6 +327,11 @@ class InferenceSession:
         )
         return self._event(MessageType.APP_RECITATION, payload)
 
+    def _teacher_replay_event(self, flat_idx: int) -> SessionEvent:
+        """Replay the ayah containing *flat_idx* from its start — the teacher
+        re-recites so the user can repeat the whole ayah again."""
+        return self._app_recitation_event(self.index.ayah_start_flat_idx(flat_idx), kind="teacher")
+
     def stop(self) -> list[SessionEvent]:
         self.state = SessionState.IDLE
         return [self._event(MessageType.STATE, {"detail": "stopped"})]
@@ -312,6 +345,8 @@ class InferenceSession:
             # if they recite through it, we re-anchor on correction_ended.
             self._correction_heard = (self._correction_heard + normalized)[-20:]
             return []
+        if self.settings.mode == SessionMode.TEACHER:
+            return self._accept_teacher_hypothesis(normalized, final)
         stable = self.stabilizer.update(normalized, final=final)
         if final:
             self.stabilizer.reset()
@@ -371,6 +406,85 @@ class InferenceSession:
         self._detect_hint = hint
         return [self._event(MessageType.STATE, {"detail": hint})]
 
+    def _accept_teacher_hypothesis(self, normalized: list[str], final: bool) -> list[SessionEvent]:
+        """Teacher-mode user turn: the user repeats the ayah the app recited.
+
+        Judgement is deferred to the end of the utterance — mid-stream
+        mismatches are often a basmala/isti'adha preamble or an ASR glitch,
+        and only the whole-utterance check can tell a wrong recitation from
+        a right one. Unlike muraja'ah there is no global re-detect here: the
+        answer is always inside one ayah, so the rescue is the same bounded
+        re-anchor muraja'ah uses after corrections."""
+        if self.state != SessionState.LOCKED or self._user_ayah_end is None:
+            return []
+        stable = self.stabilizer.update(normalized, final=final)
+        if final:
+            self.stabilizer.reset()
+        if self._teacher_mistake_pending and not final:
+            return []
+        events: list[SessionEvent] = []
+        if stable:
+            self._recent_heard = (self._recent_heard + stable)[-20:]
+            events = self._translate(self.tracker.feed_words(stable))
+        progressed = self._with_mode_progress(events)
+        if self.state != SessionState.LOCKED or any(e.type == MessageType.APP_RECITATION for e in progressed):
+            # Ayah completed (the app's next recitation is queued) or the
+            # session ended at the end of the Quran.
+            self._teacher_mistake_pending = False
+            return progressed
+        if not final:
+            return progressed
+        return self._teacher_final_eval(normalized, progressed)
+
+    def _teacher_recitation_passed(self, heard: list[str]) -> bool:
+        """Strict whole-ayah check: the tail of what the user recited must
+        cover every word of the target ayah, matched with the tracker
+        pipeline's usual fuzzy word tolerance. The basmala prefix the index
+        adds to surah openers is optional — either style passes."""
+        if self._teacher_ayah_start is None or self._user_ayah_end is None:
+            return False
+        ayah_words = self.index.flat_words[self._teacher_ayah_start:self._user_ayah_end]
+        if not ayah_words:
+            return False
+        candidates = [ayah_words]
+        verse = self.index.verses[self.index.flat_pos[self._teacher_ayah_start].verse_idx]
+        if verse["ayah"] == 1 and len(ayah_words) > 4 and ayah_words[:4] == list(Tracker.BASMALA):
+            candidates.append(ayah_words[4:])
+        for candidate in candidates:
+            if len(heard) < len(candidate):
+                continue
+            tail = heard[-len(candidate):]
+            if all(word_similar(heard_word, expected) for heard_word, expected in zip(tail, candidate)):
+                return True
+        return False
+
+    def _teacher_final_eval(self, words: list[str], events: list[SessionEvent]) -> list[SessionEvent]:
+        """End-of-utterance verdict for a teacher-mode repeat: advance on a
+        clean pass, re-anchor and resume on partial progress, replay the ayah
+        when a flagged mismatch holds up."""
+        if self._teacher_ayah_start is None or self._user_ayah_end is None:
+            return events
+        mistake = self._teacher_mistake_pending
+        self._teacher_mistake_pending = False
+        heard = words or self._recent_heard
+        if heard and self._teacher_recitation_passed(heard):
+            self.tracker.reset()
+            self.tracker.locked = True
+            self.tracker.pos = self._user_ayah_end
+            self.tracker.confidence = 0.9
+            self.state = SessionState.LOCKED
+            payload = self.index.verse_payload(self._user_ayah_end - 1) | {"detail": "teacher_passed"}
+            return self._with_mode_progress([self._event(MessageType.POSITION, payload)])
+        if heard:
+            prev_pos = self.tracker.pos
+            event = self.tracker.reanchor(heard[-Tracker.REANCHOR_WORDS:], self._teacher_ayah_start)
+            if event is not None and prev_pos < self.tracker.pos < self._user_ayah_end:
+                # Correct so far but the ayah is unfinished — resume from here.
+                return self._translate([event])
+        if mistake:
+            return [self._teacher_replay_event(self._teacher_ayah_start)]
+        return events
+
     def hesitation(self) -> list[SessionEvent]:
         return []
 
@@ -414,6 +528,9 @@ class InferenceSession:
         self._app_recitation = None
         self.stabilizer.reset()
         self._recent_heard = []
+        if active.get("kind") == "teacher":
+            self._teacher_ayah_start = self.index.ayah_start_flat_idx(int(active["position"]))
+            self._teacher_mistake_pending = False
         next_position = int(active["next_user_position"])
         if next_position >= len(self.index):
             self.state = SessionState.IDLE
@@ -434,14 +551,14 @@ class InferenceSession:
             or any(event.type == MessageType.CORRECTION for event in events)
         ):
             return events
-        if self.settings.mode == SessionMode.INTERACTIVE:
+        if self.settings.mode in {SessionMode.INTERACTIVE, SessionMode.TEACHER}:
             next_position = self._user_ayah_end
             self._user_ayah_end = None
             if next_position >= len(self.index):
                 self.state = SessionState.IDLE
                 events.append(self._event(MessageType.STATE, {"detail": "quran_end"}))
                 return events
-            events.append(self._app_recitation_event(next_position, kind="interactive"))
+            events.append(self._app_recitation_event(next_position, kind=self._turn_kind()))
             return events
         self._quiz_remaining = max(0, self._quiz_remaining - 1)
         if self._quiz_remaining > 0:
@@ -465,6 +582,14 @@ class InferenceSession:
                 self._remember_position(event.flat_idx)
                 result.append(self._tracker_event(MessageType.SUSPECTED_MISTAKE, event))
             elif event.type == EventType.MISTAKE:
+                if self.settings.mode == SessionMode.TEACHER:
+                    # Defer to the end-of-utterance verdict: a mid-stream
+                    # mismatch is often a basmala/preamble or an ASR glitch,
+                    # not a real mistake.
+                    self._teacher_mistake_pending = True
+                    self._remember_position(event.flat_idx)
+                    result.append(self._tracker_event(MessageType.CONFIRMED_MISTAKE, event))
+                    break
                 self.state = SessionState.CORRECTING
                 self.correction_position = event.flat_idx
                 self._note_correction(event.flat_idx, len(event.expected))
@@ -474,6 +599,18 @@ class InferenceSession:
                 break
             elif event.type == EventType.SKIP:
                 skipped_start = max(0, event.flat_idx - len(event.expected) - len(event.heard))
+                if self.settings.mode == SessionMode.TEACHER:
+                    self._teacher_mistake_pending = True
+                    self._remember_position(skipped_start)
+                    result.append(self._tracker_event(MessageType.CONFIRMED_MISTAKE, Event(
+                        EventType.MISTAKE,
+                        skipped_start,
+                        detail=event.detail,
+                        expected=event.expected,
+                        heard=event.heard,
+                        confidence=event.confidence,
+                    )))
+                    break
                 self.state = SessionState.CORRECTING
                 self.correction_position = skipped_start
                 self._note_correction(skipped_start, len(event.expected))
@@ -491,6 +628,11 @@ class InferenceSession:
             elif event.type == EventType.REPETITION:
                 continue
             elif event.type == EventType.LOST:
+                if self.settings.mode == SessionMode.TEACHER:
+                    # Same deferral as mistakes — the final-utterance verdict
+                    # decides whether the ayah needs replaying.
+                    self._teacher_mistake_pending = True
+                    continue
                 self.state = SessionState.LOST
                 self._remember_position(event.flat_idx)
                 result.append(self._tracker_event(MessageType.STATE, event))
@@ -590,6 +732,10 @@ class InferenceSession:
         if reference is None or reference < 0:
             self.state = SessionState.LOST
             return [self._event(MessageType.STATE, {"detail": "session_jump_blocked"}), notice]
+        if self.settings.mode == SessionMode.TEACHER:
+            # Teacher mode has no word-window corrections — re-recite the
+            # current ayah so the user re-syncs by repeating it.
+            return [notice, self._teacher_replay_event(reference)]
         ayah_start = self.index.ayah_start_flat_idx(reference)
         ayah_end = self.index.ayah_end_flat_idx(reference)
         self.state = SessionState.CORRECTING

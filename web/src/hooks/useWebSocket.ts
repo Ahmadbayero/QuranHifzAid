@@ -380,7 +380,7 @@ export function useAudioCapture(
 // Software preamp applied before the compressor so recitation is picked up
 // at a usable level even when the phone is lying on a table. The compressor
 // acts as a limiter so louder/close-mic speech does not clip.
-const MIC_PREAMPLIFIER_GAIN = 4;
+const MIC_PREAMPLIFIER_GAIN = 3;
 
 const workletCode = `
 class PCMProcessor extends AudioWorkletProcessor {

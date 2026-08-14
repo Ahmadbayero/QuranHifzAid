@@ -7,7 +7,7 @@ export type SessionState =
   | "lost"
   | "app_reciting";
 
-export type SessionMode = "normal" | "interactive" | "quiz";
+export type SessionMode = "normal" | "interactive" | "quiz" | "teacher";
 
 export type MessageType =
   | "ready"
@@ -34,6 +34,8 @@ export interface SessionSettings {
   range_start: number;
   range_end: number;
   passage_ayahs: number;
+  /** Teacher mode: show the whole verse while the user recites (off = keep the blur). */
+  show_verse: boolean;
 }
 
 export interface ResumeContext {

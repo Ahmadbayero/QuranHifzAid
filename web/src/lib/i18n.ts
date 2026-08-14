@@ -57,6 +57,10 @@ const en = {
       label: "Quiz",
       description: "The app recites a random ayah from your chosen range — continue from memory.",
     },
+    teacher: {
+      label: "Teacher",
+      description: "The app recites an ayah — repeat it exactly, and it moves on only when you get it right.",
+    },
   },
   settings: {
     title: "Session settings",
@@ -77,6 +81,8 @@ const en = {
     ayahSingular: "ayah",
     ayahPlural: "ayahs",
     quizHint: "The app recites a random ayah from this range — continue for this many ayahs, then a new round begins.",
+    teacherHint: "The app recites each ayah, then you repeat it. Get it right and the app recites the next one; slip up and you'll hear it again.",
+    showVerse: "Show the verse while I recite (turn off to practice from memory)",
     invalidRange: "The start of the range must come before its end.",
     cancel: "Cancel",
     apply: "Apply settings",
@@ -94,8 +100,10 @@ const en = {
   },
   turns: {
     yourTurn: "Your turn — recite the next ayah",
+    yourTurnRepeat: "Your turn — repeat the ayah you just heard",
     appTurn: "App's turn",
     quizPrompt: "Listen, then continue from memory",
+    teacherPrompt: "Listen carefully, then repeat the ayah",
     newRound: "New round",
     quranEnd: "You reached the end of the Qur'an — session complete.",
     audioFailed: "Recitation audio could not be played — continuing anyway.",
@@ -266,6 +274,10 @@ const ar: typeof en = {
       label: "اختبار",
       description: "يتلو التطبيق آية عشوائية من النطاق الذي تختاره — أكمل من حفظك.",
     },
+    teacher: {
+      label: "المعلّم",
+      description: "يتلو التطبيق آية — كرّرها تماماً كما سمعتها، ولا ينتقل للآية التالية إلا عند إتقانها.",
+    },
   },
   settings: {
     title: "إعدادات الجلسة",
@@ -286,6 +298,8 @@ const ar: typeof en = {
     ayahSingular: "آية",
     ayahPlural: "آيات",
     quizHint: "يتلو التطبيق آية عشوائية من هذا النطاق — أكمل بهذا العدد من الآيات، ثم تبدأ جولة جديدة.",
+    teacherHint: "يتلو التطبيق كل آية، ثم تكرّرها أنت. إن أتقنتها تلو لك الآية التالية، وإن تعثّرت سمعتها من جديد.",
+    showVerse: "أظهر الآية أثناء تلاوتي (أطفئها للتدريب من الحفظ)",
     invalidRange: "يجب أن تكون بداية النطاق قبل نهايته.",
     cancel: "إلغاء",
     apply: "تطبيق الإعدادات",
@@ -303,8 +317,10 @@ const ar: typeof en = {
   },
   turns: {
     yourTurn: "دورك — اتلُ الآية التالية",
+    yourTurnRepeat: "دورك — كرّر الآية التي سمعتها للتو",
     appTurn: "دور التطبيق",
     quizPrompt: "استمع ثم أكمل من حفظك",
+    teacherPrompt: "استمع جيداً ثم كرّر الآية",
     newRound: "جولة جديدة",
     quranEnd: "بلغت ختام القرآن — اكتملت الجلسة.",
     audioFailed: "تعذّر تشغيل صوت التلاوة — سنكمل على أي حال.",
