@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Settings2, X } from "lucide-react";
+import { ChevronDown, Settings2, X } from "lucide-react";
 import type { QuranMetadata, SessionSettings } from "../types";
 import { PASSAGE_OPTIONS, settingsError } from "../lib/session";
 import { t, isRTL } from "../lib/i18n";
+import { EntityPicker, type EntityPickerItem } from "./EntityPicker";
 
 interface Props {
   settings: SessionSettings;
@@ -12,47 +13,115 @@ interface Props {
   onCancel: () => void;
 }
 
-const selectClass =
-  "w-full rounded-xl border border-stone-700 bg-stone-800 px-3 py-2.5 text-sm text-stone-100 focus:outline-none focus:border-emerald-600";
 const labelClass = "block text-xs font-semibold text-stone-400 mb-1.5";
+const pickerTriggerClass =
+  "w-full flex items-center justify-between gap-2 rounded-xl border border-stone-700 bg-stone-800 px-3 py-2.5 text-sm text-stone-100 focus:outline-none focus:border-emerald-600 transition-colors hover:border-stone-600";
 
 export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: Props) {
   const [draft, setDraft] = useState<SessionSettings>({ ...settings });
   const error = settingsError(draft, metadata);
   const dir = isRTL ? "rtl" : "ltr";
 
+  // Which picker overlay is open
+  const [openPicker, setOpenPicker] = useState<"surah" | "surah-from" | "surah-to" | "juz-from" | "juz-to" | "ayah" | null>(null);
+
   const selectedSurah = metadata?.surahs.find((s) => s.number === draft.start_surah);
   const ayahCount = selectedSurah?.ayah_count ?? 0;
-  const rangeLimit = draft.range_type === "juz" ? 30 : 114;
 
-  const rangeOptions = (() => {
-    if (!metadata) return [];
-    if (draft.range_type === "juz") {
-      return metadata.juz.map((j) => ({ value: j.juz, label: `${t(["settings", "juz"])} ${j.juz}` }));
-    }
-    return metadata.surahs.map((s) => ({ value: s.number, label: `${s.number}. ${s.name}` }));
-  })();
-
-  const surahSelect = (
-    value: number | null,
-    onChange: (surah: number) => void,
-    id: string,
-  ) => (
-    <select
-      id={id}
-      className={selectClass}
-      dir="rtl"
-      value={value ?? ""}
-      onChange={(e) => onChange(Number(e.target.value))}
-    >
-      {value === null && <option value="" disabled>{t(["settings", "chooseSurah"])}</option>}
-      {(metadata?.surahs ?? []).map((s) => (
-        <option key={s.number} value={s.number}>
-          {s.number}. {s.name}
-        </option>
-      ))}
-    </select>
+  const surahItems: EntityPickerItem[] = useMemo(
+    () =>
+      (metadata?.surahs ?? []).map((s) => ({
+        value: s.number,
+        primaryLabel: s.name,
+        secondaryLabel: String(s.ayah_count),
+        numericLabel: String(s.number),
+        arabic: true,
+      })),
+    [metadata],
   );
+
+  const juzItems: EntityPickerItem[] = useMemo(
+    () =>
+      (metadata?.juz ?? []).map((j) => ({
+        value: j.juz,
+        primaryLabel: `${t(["settings", "juz"])} ${j.juz}`,
+        numericLabel: String(j.juz),
+      })),
+    [metadata],
+  );
+
+  const ayahItems: EntityPickerItem[] = useMemo(
+    () =>
+      Array.from({ length: ayahCount }, (_, i) => i + 1).map((n) => ({
+        value: n,
+        primaryLabel: String(n),
+        numericLabel: String(n),
+      })),
+    [ayahCount],
+  );
+
+  const surahTrigger = (value: number | null, id: string, pickerKey: "surah" | "surah-from" | "surah-to") => {
+    const surah = metadata?.surahs.find((s) => s.number === value);
+    return (
+      <button
+        id={id}
+        type="button"
+        onClick={() => setOpenPicker(pickerKey)}
+        className={pickerTriggerClass}
+        dir="rtl"
+      >
+        <span className={surah ? "text-stone-100" : "text-stone-500"} style={surah ? { fontFamily: "'Amiri', serif" } : undefined}>
+          {surah ? `${surah.number}. ${surah.name}` : t(["settings", "chooseSurah"])}
+        </span>
+        <ChevronDown size={16} className="text-stone-500 shrink-0" />
+      </button>
+    );
+  };
+
+  const juzTrigger = (value: number, id: string, pickerKey: "juz-from" | "juz-to") => (
+    <button
+      id={id}
+      type="button"
+      onClick={() => setOpenPicker(pickerKey)}
+      className={pickerTriggerClass}
+      dir={dir}
+    >
+      <span className="text-stone-100">
+        {t(["settings", "juz"])} {value}
+      </span>
+      <ChevronDown size={16} className="text-stone-500 shrink-0" />
+    </button>
+  );
+
+  const ayahTrigger = (value: number, id: string) => (
+    <button
+      id={id}
+      type="button"
+      onClick={() => setOpenPicker("ayah")}
+      className={pickerTriggerClass}
+      dir={dir}
+    >
+      <span className="text-stone-100">{value}</span>
+      <ChevronDown size={16} className="text-stone-500 shrink-0" />
+    </button>
+  );
+
+  // Handle picker selection based on which picker is open
+  const handlePickerSelect = (value: number) => {
+    if (openPicker === "surah") {
+      setDraft((d) => ({ ...d, start_surah: value, start_ayah: 1 }));
+    } else if (openPicker === "ayah") {
+      setDraft((d) => ({ ...d, start_ayah: value }));
+    } else if (openPicker === "surah-from") {
+      setDraft((d) => ({ ...d, range_start: value }));
+    } else if (openPicker === "surah-to") {
+      setDraft((d) => ({ ...d, range_end: value }));
+    } else if (openPicker === "juz-from") {
+      setDraft((d) => ({ ...d, range_start: value }));
+    } else if (openPicker === "juz-to") {
+      setDraft((d) => ({ ...d, range_end: value }));
+    }
+  };
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-start sm:items-center justify-center p-4 overflow-y-auto">
@@ -105,20 +174,11 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
                 <div className="space-y-3">
                   <div>
                     <label className={labelClass} htmlFor="normal-surah">{t(["settings", "surah"])}</label>
-                    {surahSelect(draft.start_surah, (surah) => setDraft({ ...draft, start_surah: surah, start_ayah: 1 }), "normal-surah")}
+                    {surahTrigger(draft.start_surah, "normal-surah", "surah")}
                   </div>
                   <div>
                     <label className={labelClass} htmlFor="normal-ayah">{t(["settings", "startAyah"])}</label>
-                    <select
-                      id="normal-ayah"
-                      className={selectClass}
-                      value={draft.start_ayah ?? 1}
-                      onChange={(e) => setDraft({ ...draft, start_ayah: Number(e.target.value) })}
-                    >
-                      {Array.from({ length: ayahCount }, (_, i) => i + 1).map((n) => (
-                        <option key={n} value={n}>{n}</option>
-                      ))}
-                    </select>
+                    {ayahTrigger(draft.start_ayah ?? 1, "normal-ayah")}
                   </div>
                 </div>
               )}
@@ -129,20 +189,11 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
             <>
               <div>
                 <label className={labelClass} htmlFor="interactive-surah">{t(["settings", "surah"])}</label>
-                {surahSelect(draft.start_surah, (surah) => setDraft({ ...draft, start_surah: surah, start_ayah: 1 }), "interactive-surah")}
+                {surahTrigger(draft.start_surah, "interactive-surah", "surah")}
               </div>
               <div>
                 <label className={labelClass} htmlFor="interactive-ayah">{t(["settings", "startAyah"])}</label>
-                <select
-                  id="interactive-ayah"
-                  className={selectClass}
-                  value={draft.start_ayah ?? 1}
-                  onChange={(e) => setDraft({ ...draft, start_ayah: Number(e.target.value) })}
-                >
-                  {Array.from({ length: ayahCount }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>{n}</option>
-                  ))}
-                </select>
+                {ayahTrigger(draft.start_ayah ?? 1, "interactive-ayah")}
               </div>
               <div>
                 <span className={labelClass}>{t(["settings", "whoStarts"])}</span>
@@ -169,20 +220,11 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
             <>
               <div>
                 <label className={labelClass} htmlFor="teacher-surah">{t(["settings", "surah"])}</label>
-                {surahSelect(draft.start_surah, (surah) => setDraft({ ...draft, start_surah: surah, start_ayah: 1 }), "teacher-surah")}
+                {surahTrigger(draft.start_surah, "teacher-surah", "surah")}
               </div>
               <div>
                 <label className={labelClass} htmlFor="teacher-ayah">{t(["settings", "startAyah"])}</label>
-                <select
-                  id="teacher-ayah"
-                  className={selectClass}
-                  value={draft.start_ayah ?? 1}
-                  onChange={(e) => setDraft({ ...draft, start_ayah: Number(e.target.value) })}
-                >
-                  {Array.from({ length: ayahCount }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>{n}</option>
-                  ))}
-                </select>
+                {ayahTrigger(draft.start_ayah ?? 1, "teacher-ayah")}
               </div>
               <label className="flex items-center justify-between rounded-2xl bg-stone-800/60 px-4 py-3 cursor-pointer">
                 <span className="text-sm text-stone-200">{t(["settings", "showVerse"])}</span>
@@ -227,31 +269,15 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className={labelClass} htmlFor="quiz-from">{t(["settings", "rangeFrom"])}</label>
-                  <select
-                    id="quiz-from"
-                    className={selectClass}
-                    dir={draft.range_type === "surah" ? "rtl" : dir}
-                    value={draft.range_start}
-                    onChange={(e) => setDraft({ ...draft, range_start: Number(e.target.value) })}
-                  >
-                    {rangeOptions.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
+                  {draft.range_type === "juz"
+                    ? juzTrigger(draft.range_start, "quiz-from", "juz-from")
+                    : surahTrigger(draft.range_start, "quiz-from", "surah-from")}
                 </div>
                 <div>
                   <label className={labelClass} htmlFor="quiz-to">{t(["settings", "rangeTo"])}</label>
-                  <select
-                    id="quiz-to"
-                    className={selectClass}
-                    dir={draft.range_type === "surah" ? "rtl" : dir}
-                    value={draft.range_end}
-                    onChange={(e) => setDraft({ ...draft, range_end: Number(e.target.value) })}
-                  >
-                    {rangeOptions.map((o) => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
+                  {draft.range_type === "juz"
+                    ? juzTrigger(draft.range_end, "quiz-to", "juz-to")
+                    : surahTrigger(draft.range_end, "quiz-to", "surah-to")}
                 </div>
               </div>
               <div>
@@ -273,7 +299,7 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
                 </div>
                 <p className="mt-2 text-xs text-stone-500 leading-5">{t(["settings", "quizHint"])}</p>
               </div>
-              {rangeLimit > 0 && draft.range_start > draft.range_end && (
+              {draft.range_start > draft.range_end && (
                 <p className="text-xs text-red-400">{t(["settings", "invalidRange"])}</p>
               )}
             </>
@@ -300,6 +326,50 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
           </button>
         </div>
       </div>
+
+      {openPicker && (
+        <EntityPicker
+          items={
+            openPicker === "surah" || openPicker === "surah-from" || openPicker === "surah-to"
+              ? surahItems
+              : openPicker === "ayah"
+                ? ayahItems
+                : juzItems
+          }
+          selectedValue={
+            openPicker === "surah"
+              ? draft.start_surah
+              : openPicker === "ayah"
+                ? draft.start_ayah ?? 1
+                : openPicker === "surah-from" || openPicker === "juz-from"
+                  ? draft.range_start
+                  : draft.range_end
+          }
+          onSelect={handlePickerSelect}
+          onClose={() => setOpenPicker(null)}
+          title={
+            openPicker === "surah" || openPicker === "surah-from" || openPicker === "surah-to"
+              ? t(["navigator", "title"])
+              : openPicker === "ayah"
+                ? t(["navigator", "ayahTitle"])
+                : t(["navigator", "juzTitle"])
+          }
+          searchPlaceholder={
+            openPicker === "surah" || openPicker === "surah-from" || openPicker === "surah-to"
+              ? t(["navigator", "searchPlaceholder"])
+              : openPicker === "ayah"
+                ? t(["navigator", "ayahSearchPlaceholder"])
+                : t(["navigator", "juzSearchPlaceholder"])
+          }
+          emptyText={
+            openPicker === "surah" || openPicker === "surah-from" || openPicker === "surah-to"
+              ? t(["navigator", "empty"])
+              : openPicker === "ayah"
+                ? t(["navigator", "ayahEmpty"])
+                : t(["navigator", "juzEmpty"])
+          }
+        />
+      )}
     </div>,
     document.body,
   );

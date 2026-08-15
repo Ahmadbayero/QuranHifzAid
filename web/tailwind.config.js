@@ -6,6 +6,19 @@ export default {
   theme: {
     extend: {
       colors: {
+        emerald: {
+          50: "#f0fdf6",
+          100: "#dbfbeb",
+          200: "#b8f3d8",
+          300: "#84e8bf",
+          400: "#46d39e",
+          500: "#1eb580",
+          600: "#0d9266",
+          700: "#0a7553",
+          800: "#0a5d43",
+          900: "#084c38",
+          950: "#032a20",
+        },
         cream: {
           DEFAULT: withAlpha("--bg"),
           light: withAlpha("--bg-light"),

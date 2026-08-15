@@ -4,6 +4,7 @@ import {
   BookOpenText,
   Users,
   HelpCircle,
+  GraduationCap,
   MoonStar,
   Repeat2,
   ChevronRight,
@@ -309,10 +310,11 @@ export function OnboardingFlow({ onFinish }: { onFinish: () => void }) {
   );
 
   const renderPitch = (): ReactNode => {
-    const features: { icon: typeof Mic; key: "murajaah" | "interactive" | "quiz" | "night" }[] = [
+    const features: { icon: typeof Mic; key: "murajaah" | "interactive" | "quiz" | "teacher" | "night" }[] = [
       { icon: BookOpenText, key: "murajaah" },
       { icon: Users, key: "interactive" },
       { icon: HelpCircle, key: "quiz" },
+      { icon: GraduationCap, key: "teacher" },
       { icon: MoonStar, key: "night" },
     ];
     return (

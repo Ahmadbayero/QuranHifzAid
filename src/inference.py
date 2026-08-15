@@ -409,23 +409,32 @@ class InferenceSession:
     def _accept_teacher_hypothesis(self, normalized: list[str], final: bool) -> list[SessionEvent]:
         """Teacher-mode user turn: the user repeats the ayah the app recited.
 
-        Judgement is deferred to the end of the utterance — mid-stream
-        mismatches are often a basmala/isti'adha preamble or an ASR glitch,
-        and only the whole-utterance check can tell a wrong recitation from
-        a right one. Unlike muraja'ah there is no global re-detect here: the
-        answer is always inside one ayah, so the rescue is the same bounded
-        re-anchor muraja'ah uses after corrections."""
+        Runs on the same live machinery as muraja'ah — partials stream, the
+        tracker follows word by word, and progress shows immediately. The two
+        teacher-specific pieces:
+        - when a mismatch flags mid-utterance (often just a basmala/isti'adha
+          preamble), the tracker re-aligns WITHIN the target ayah — the same
+          bounded re-anchor muraja'ah uses after corrections — instead of the
+          global re-detect, which can jump anywhere in the Quran;
+        - the pass gate is a strict whole-ayah check evaluated on every
+          batch, so a clean repeat advances the moment it completes.
+        """
         if self.state != SessionState.LOCKED or self._user_ayah_end is None:
             return []
         stable = self.stabilizer.update(normalized, final=final)
         if final:
             self.stabilizer.reset()
-        if self._teacher_mistake_pending and not final:
-            return []
         events: list[SessionEvent] = []
         if stable:
             self._recent_heard = (self._recent_heard + stable)[-20:]
-            events = self._translate(self.tracker.feed_words(stable))
+            if not self._teacher_mistake_pending:
+                events = self._translate(self.tracker.feed_words(stable))
+            if self._teacher_mistake_pending:
+                realigned = self._teacher_realign()
+                if realigned is not None:
+                    events.extend(realigned)
+        if self._teacher_recitation_passed(self._recent_heard):
+            return self._teacher_advance()
         progressed = self._with_mode_progress(events)
         if self.state != SessionState.LOCKED or any(e.type == MessageType.APP_RECITATION for e in progressed):
             # Ayah completed (the app's next recitation is queued) or the
@@ -434,7 +443,54 @@ class InferenceSession:
             return progressed
         if not final:
             return progressed
-        return self._teacher_final_eval(normalized, progressed)
+        return self._teacher_final_eval(progressed)
+
+    def _teacher_realign(self) -> list[SessionEvent] | None:
+        """Re-align the stuck tracker inside the target ayah from what was
+        heard so far. Alignments at/past the ayah end are rejected here —
+        finishing the ayah may only count via the strict pass gate."""
+        if self._teacher_ayah_start is None or self._user_ayah_end is None:
+            return None
+        heard = self._recent_heard[-Tracker.REANCHOR_WORDS:]
+        if len(heard) < Tracker.REANCHOR_MIN_WORDS:
+            return None
+        prev = (self.tracker.locked, self.tracker.pos, self.tracker.confidence)
+        event = self.tracker.reanchor(
+            heard,
+            self._teacher_ayah_start,
+            back=0,
+            forward=(self._user_ayah_end - self._teacher_ayah_start) + 2,
+        )
+        if event is None:
+            return None
+        if self.tracker.pos >= self._user_ayah_end:
+            self.tracker.restore(*prev)
+            return None
+        self._teacher_mistake_pending = False
+        return self._translate([event])
+
+    def _teacher_advance(self) -> list[SessionEvent]:
+        """Strict pass: park the tracker at the ayah end and hand over to the
+        mode progress, which queues the app's recitation of the next ayah."""
+        self._teacher_mistake_pending = False
+        self.tracker.reset()
+        self.tracker.locked = True
+        self.tracker.pos = self._user_ayah_end
+        self.tracker.confidence = 0.9
+        self.state = SessionState.LOCKED
+        payload = self.index.verse_payload(self._user_ayah_end - 1) | {"detail": "teacher_passed"}
+        return self._with_mode_progress([self._event(MessageType.POSITION, payload)])
+
+    def _teacher_final_eval(self, events: list[SessionEvent]) -> list[SessionEvent]:
+        """Utterance ended without a pass: one last in-ayah re-align (the user
+        may resume mid-ayah), otherwise the repeat was wrong — replay the ayah."""
+        if self._teacher_ayah_start is None or not self._teacher_mistake_pending:
+            return events
+        realigned = self._teacher_realign()
+        if realigned is not None:
+            return events + realigned
+        self._teacher_mistake_pending = False
+        return [self._teacher_replay_event(self._teacher_ayah_start)]
 
     def _teacher_recitation_passed(self, heard: list[str]) -> bool:
         """Strict whole-ayah check: the tail of what the user recited must
@@ -457,33 +513,6 @@ class InferenceSession:
             if all(word_similar(heard_word, expected) for heard_word, expected in zip(tail, candidate)):
                 return True
         return False
-
-    def _teacher_final_eval(self, words: list[str], events: list[SessionEvent]) -> list[SessionEvent]:
-        """End-of-utterance verdict for a teacher-mode repeat: advance on a
-        clean pass, re-anchor and resume on partial progress, replay the ayah
-        when a flagged mismatch holds up."""
-        if self._teacher_ayah_start is None or self._user_ayah_end is None:
-            return events
-        mistake = self._teacher_mistake_pending
-        self._teacher_mistake_pending = False
-        heard = words or self._recent_heard
-        if heard and self._teacher_recitation_passed(heard):
-            self.tracker.reset()
-            self.tracker.locked = True
-            self.tracker.pos = self._user_ayah_end
-            self.tracker.confidence = 0.9
-            self.state = SessionState.LOCKED
-            payload = self.index.verse_payload(self._user_ayah_end - 1) | {"detail": "teacher_passed"}
-            return self._with_mode_progress([self._event(MessageType.POSITION, payload)])
-        if heard:
-            prev_pos = self.tracker.pos
-            event = self.tracker.reanchor(heard[-Tracker.REANCHOR_WORDS:], self._teacher_ayah_start)
-            if event is not None and prev_pos < self.tracker.pos < self._user_ayah_end:
-                # Correct so far but the ayah is unfinished — resume from here.
-                return self._translate([event])
-        if mistake:
-            return [self._teacher_replay_event(self._teacher_ayah_start)]
-        return events
 
     def hesitation(self) -> list[SessionEvent]:
         return []

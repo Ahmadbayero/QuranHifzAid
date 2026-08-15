@@ -192,17 +192,19 @@ class Tracker:
         self._pending_lock = None
         self._pending_misses = 0
 
-    def reanchor(self, heard: list[str], anchor: int) -> Event | None:
+    def reanchor(self, heard: list[str], anchor: int, back: int | None = None, forward: int | None = None) -> Event | None:
         """Re-align to the canonical stream near *anchor* using the tail of the
         recently heard words. Local-only recovery: the search region is bounded
         around the anchor, and the best alignment must be clear of the runner-up
-        so repeated passages (e.g. the Ar-Rahman refrain) cannot mis-anchor."""
+        so repeated passages (e.g. the Ar-Rahman refrain) cannot mis-anchor.
+        *back*/*forward* override the default search radius for callers that
+        know the answer lives in a tighter window (e.g. one ayah)."""
         n = min(len(heard), self.REANCHOR_WORDS)
         if n < self.REANCHOR_MIN_WORDS or anchor < 0:
             return None
         words = heard[-n:]
-        start = max(0, anchor - self.REANCHOR_BACK)
-        end = min(len(self.index.flat_words), anchor + self.REANCHOR_FORWARD)
+        start = max(0, anchor - (self.REANCHOR_BACK if back is None else back))
+        end = min(len(self.index.flat_words), anchor + (self.REANCHOR_FORWARD if forward is None else forward))
         if end - start < n:
             return None
         scores: list[tuple[int, float]] = []
