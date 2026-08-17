@@ -30,9 +30,23 @@ export function StatusToasts({
   internetLatencyMs: number | null;
 }) {
   const [toasts, setToasts] = useState<Record<string, ToastState>>({});
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const update = () => setIsOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
 
   const red: RedConditions = {
-    connection: connectionStatus === "disconnected" || connectionStatus === "error",
+    // The socket drops for benign reasons (token rotation, server session
+    // windows, idle closes) and reconnects on its own — only flag it when
+    // the browser reports there is genuinely no internet connectivity.
+    connection: !isOnline,
     noise: backgroundNoise === "poor",
     internet: internetQuality === "poor",
   };

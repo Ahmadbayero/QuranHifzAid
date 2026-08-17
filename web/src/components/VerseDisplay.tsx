@@ -113,8 +113,8 @@ export function VerseDisplay({ verse, state, detectHint, turnHint, locationLabel
 
       {!appReciting && verse?.next_verse && (
         <div className="w-full max-w-3xl border-t border-stone-700 pt-5" dir={isRTL ? "rtl" : "ltr"}>
-          <p className="mb-2 text-sm font-medium text-stone-400">
-            {t(["verse", "nextVerse"])} — {verse.next_verse.surah_name} {verse.next_verse.surah}:{verse.next_verse.ayah}
+          <p className="mb-2 text-center text-sm font-medium text-stone-400">
+            {verse.next_verse.surah_name} — {verse.next_verse.surah}:{verse.next_verse.ayah}
           </p>
           <p
             className="text-right text-xl sm:text-2xl leading-loose text-stone-500 select-none"

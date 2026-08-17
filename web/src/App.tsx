@@ -167,12 +167,13 @@ export default function App() {
     }
   }, [user]);
 
+  // Fire on mount (not after auth) so a cold backend wakes up while the user
+  // signs in and the surah picker is populated by the time any modal opens.
   useEffect(() => {
-    if (!user) return;
     fetchQuranMetadata()
       .then(setMetadata)
       .catch((err) => console.error("Failed to load Quran metadata:", err));
-  }, [user]);
+  }, []);
 
   // Show the welcome guide once per user when they first reach the homescreen.
   useEffect(() => {

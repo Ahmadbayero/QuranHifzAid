@@ -5,6 +5,7 @@ import type { QuranMetadata, SessionSettings } from "../types";
 import { PASSAGE_OPTIONS, settingsError } from "../lib/session";
 import { t, isRTL } from "../lib/i18n";
 import { EntityPicker, type EntityPickerItem } from "./EntityPicker";
+import { prefetchSurahAyahs } from "../lib/quran";
 
 interface Props {
   settings: SessionSettings;
@@ -108,6 +109,11 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
 
   // Handle picker selection based on which picker is open
   const handlePickerSelect = (value: number) => {
+    // Warm the ayah-text cache as soon as a surah is picked so the verse
+    // preview is ready by the time the user applies the settings.
+    if (openPicker === "surah" || openPicker === "surah-from" || openPicker === "surah-to") {
+      prefetchSurahAyahs(value);
+    }
     if (openPicker === "surah") {
       setDraft((d) => ({ ...d, start_surah: value, start_ayah: 1 }));
     } else if (openPicker === "ayah") {

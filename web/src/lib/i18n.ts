@@ -30,7 +30,6 @@ const en = {
   },
   verse: {
     startRecitingHint: "Start reciting and your position will be detected automatically",
-    nextVerse: "Next verse",
   },
   state: {
     idle: "Idle",
@@ -256,7 +255,6 @@ const ar: typeof en = {
   },
   verse: {
     startRecitingHint: "ابدأ التلاوة وسيتم التعرف على الموضع تلقائياً",
-    nextVerse: "الآية التالية",
   },
   state: {
     idle: "في الانتظار",

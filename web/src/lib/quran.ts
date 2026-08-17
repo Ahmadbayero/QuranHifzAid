@@ -8,11 +8,28 @@ export async function fetchQuranMetadata(): Promise<QuranMetadata> {
   return res.json();
 }
 
-export async function fetchSurahAyahs(surah: number): Promise<SurahAyah[]> {
-  const res = await fetch(new URL(`/api/quran/surahs/${surah}/ayahs`, INFERENCE_API_BASE).toString());
-  if (!res.ok) throw new Error(`Surah ayahs failed: HTTP ${res.status}`);
-  const data = await res.json();
-  return data.ayahs as SurahAyah[];
+// Ayah text is static per surah, so cache the promise per surah: repeat picks
+// are instant and concurrent callers share one in-flight request.
+const ayahCache = new Map<number, Promise<SurahAyah[]>>();
+
+export function fetchSurahAyahs(surah: number): Promise<SurahAyah[]> {
+  let cached = ayahCache.get(surah);
+  if (!cached) {
+    cached = fetch(new URL(`/api/quran/surahs/${surah}/ayahs`, INFERENCE_API_BASE).toString())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Surah ayahs failed: HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => data.ayahs as SurahAyah[]);
+    cached.catch(() => ayahCache.delete(surah)); // evict failures so retries work
+    ayahCache.set(surah, cached);
+  }
+  return cached;
+}
+
+/** Fire-and-forget warm-up so the text is ready by the time it's needed. */
+export function prefetchSurahAyahs(surah: number): void {
+  fetchSurahAyahs(surah).catch(() => {});
 }
 
 // Arabic-aware search helper: strip diacritics and normalize alef/taa variants
