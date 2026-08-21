@@ -16,7 +16,7 @@ import { SessionSettingsModal } from "./components/SessionSettingsModal";
 import { SurahNavigator } from "./components/SurahNavigator";
 import { useAuth } from "./hooks/useAuth";
 import { getMe, requestInferenceSession, decodeJwtExp, type Entitlement } from "./lib/api";
-import { fetchQuranMetadata, fetchSurahAyahs } from "./lib/quran";
+import { QURAN_METADATA, fetchSurahAyahs, warmQuranData } from "./lib/quran";
 import { defaultSettings } from "./lib/session";
 import { t } from "./lib/i18n";
 import type { QuranMetadata, ServerEvent, SessionMode, SessionSettings, SurahSummary, VersePayload } from "./types";
@@ -68,7 +68,8 @@ export default function App() {
   });
   const [showModeSettings, setShowModeSettings] = useState(false);
   const [showNavigator, setShowNavigator] = useState(false);
-  const [metadata, setMetadata] = useState<QuranMetadata | null>(null);
+  // Static bundled metadata — always available synchronously (no API wait).
+  const metadata: QuranMetadata = QURAN_METADATA;
   const [previewVerse, setPreviewVerse] = useState<VersePayload | null>(null);
 
   const lastEpochRef = useRef(0);
@@ -167,12 +168,10 @@ export default function App() {
     }
   }, [user]);
 
-  // Fire on mount (not after auth) so a cold backend wakes up while the user
-  // signs in and the surah picker is populated by the time any modal opens.
+  // Warm the lazy ayah-text chunk on mount so verse previews are instant even
+  // for the first surah picked.
   useEffect(() => {
-    fetchQuranMetadata()
-      .then(setMetadata)
-      .catch((err) => console.error("Failed to load Quran metadata:", err));
+    warmQuranData();
   }, []);
 
   // Show the welcome guide once per user when they first reach the homescreen.
@@ -652,9 +651,7 @@ export default function App() {
   const displayVerse = issueVerse ?? verse ?? (state === "idle" ? previewVerse : null);
   const locationLabel = displayVerse
     ? `${displayVerse.surah_name} — ${displayVerse.surah}:${displayVerse.ayah}`
-    : metadata
-      ? t(["navigator", "title"])
-      : null;
+    : t(["navigator", "title"]);
 
   return (
     <div className="relative min-h-screen bg-cream flex flex-col">
@@ -708,7 +705,7 @@ export default function App() {
         />
       )}
 
-      {showNavigator && metadata && (
+      {showNavigator && (
         <SurahNavigator
           surahs={metadata.surahs}
           currentSurah={displayVerse?.surah ?? null}
@@ -724,7 +721,7 @@ export default function App() {
           detectHint={detectHint}
           turnHint={turnHint}
           locationLabel={locationLabel}
-          onLocationClick={metadata ? () => setShowNavigator(true) : undefined}
+          onLocationClick={() => setShowNavigator(true)}
           revealVerse={mode === "teacher" && settingsByMode.teacher.show_verse}
         />
 

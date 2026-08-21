@@ -21,6 +21,12 @@ data/*.parquet
 data/train_manifest.json
 data/subset/
 hifz-data.zip
+
+# Screen recordings, videos, and video project files
+*.mov
+*.mkv
+*.mp4
+*.mlt
 # OS
 .DS_Store
 

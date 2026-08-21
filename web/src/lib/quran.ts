@@ -1,35 +1,53 @@
 import type { QuranMetadata, SurahAyah } from "../types";
+import metadataJson from "../data/quran-metadata.json";
 
-const INFERENCE_API_BASE = import.meta.env.VITE_API_BASE ?? window.location.origin;
+// Surah/juz metadata is static and tiny (~13 KB) — bundled synchronously so
+// the pickers render instantly with no dependency on the inference API.
+export const QURAN_METADATA: QuranMetadata = metadataJson;
 
-export async function fetchQuranMetadata(): Promise<QuranMetadata> {
-  const res = await fetch(new URL("/api/quran/metadata", INFERENCE_API_BASE).toString());
-  if (!res.ok) throw new Error(`Quran metadata failed: HTTP ${res.status}`);
-  return res.json();
+// Ayah text (~1.7 MB) is also static but too big for the main bundle, so it
+// ships as a lazy-loaded chunk that Vite serves from the static host. Loaded
+// once, then cached in memory for the rest of the session.
+interface RawAyah {
+  ayah: number;
+  text: string;
+  verse_index: number;
+  start_flat_index: number;
 }
 
-// Ayah text is static per surah, so cache the promise per surah: repeat picks
-// are instant and concurrent callers share one in-flight request.
-const ayahCache = new Map<number, Promise<SurahAyah[]>>();
+let ayahDataPromise: Promise<Record<string, RawAyah[]>> | null = null;
+
+function loadAyahData(): Promise<Record<string, RawAyah[]>> {
+  if (!ayahDataPromise) {
+    ayahDataPromise = import("../data/quran-ayahs.json").then(
+      (mod) => mod.default as unknown as Record<string, RawAyah[]>,
+    );
+    ayahDataPromise.catch(() => {
+      ayahDataPromise = null; // allow retry after a failed chunk load
+    });
+  }
+  return ayahDataPromise;
+}
 
 export function fetchSurahAyahs(surah: number): Promise<SurahAyah[]> {
-  let cached = ayahCache.get(surah);
-  if (!cached) {
-    cached = fetch(new URL(`/api/quran/surahs/${surah}/ayahs`, INFERENCE_API_BASE).toString())
-      .then((res) => {
-        if (!res.ok) throw new Error(`Surah ayahs failed: HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data) => data.ayahs as SurahAyah[]);
-    cached.catch(() => ayahCache.delete(surah)); // evict failures so retries work
-    ayahCache.set(surah, cached);
-  }
-  return cached;
+  return loadAyahData().then((data) => {
+    const surahName = QURAN_METADATA.surahs[surah - 1]?.name ?? "";
+    return (data[String(surah)] ?? []).map((a) => ({
+      surah,
+      surah_name: surahName,
+      ...a,
+    }));
+  });
 }
 
 /** Fire-and-forget warm-up so the text is ready by the time it's needed. */
-export function prefetchSurahAyahs(surah: number): void {
-  fetchSurahAyahs(surah).catch(() => {});
+export function prefetchSurahAyahs(_surah: number): void {
+  loadAyahData().catch(() => {});
+}
+
+/** Warm the whole ayah chunk (e.g. on app mount). */
+export function warmQuranData(): void {
+  loadAyahData().catch(() => {});
 }
 
 // Arabic-aware search helper: strip diacritics and normalize alef/taa variants
