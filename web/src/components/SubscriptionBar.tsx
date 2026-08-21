@@ -22,7 +22,7 @@ export function SubscriptionBar({ entitlement }: { entitlement: Entitlement | nu
   };
 
   return (
-    <div className="absolute top-16 inset-x-0 z-30 px-4 animate-slide-down">
+    <div className="absolute top-20 inset-x-0 z-30 px-4 animate-slide-down">
       <div className="max-w-4xl mx-auto">
         <div className="bg-stone-900 rounded-2xl p-4 border border-stone-700 shadow-lg">
           <p className="text-stone-300 text-sm mb-3">

@@ -325,7 +325,14 @@ export default function App() {
         if (result.entitlement) setEntitlement(result.entitlement);
         handleQuotaExhausted();
       } catch (err) {
-        console.error("Failed to obtain inference token:", err);
+        // The API answers a spent balance with 403 no_quota, which authFetch
+        // throws — treat it as an explicit refusal and drop to the paywall
+        // instead of leaving the session stuck in a reconnect loop.
+        if (err instanceof Error && err.message === "no_quota") {
+          handleQuotaExhausted();
+        } else {
+          console.error("Failed to obtain inference token:", err);
+        }
       } finally {
         setFetchingToken(false);
       }

@@ -24,7 +24,7 @@
 }
 
 [data-theme="dark"] {
-  --bg: 12 10 9;
+  --bg: 0 0 0;
   --bg-light: 28 25 23;
   --bg-dark: 41 37 36;
 
