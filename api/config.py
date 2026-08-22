@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     inference_token_secret: str = "change-me-in-production"
     inference_token_ttl_seconds: int = 60
 
+    qf_client_id: str = ""
+    qf_client_secret: str = ""
+    qf_environment: str = Field(default="prelive", validation_alias=AliasChoices("qf_environment", "qf_env"))
+
     app_api_url: str = "http://localhost:8001"
     frontend_url: str = "http://localhost:5173"
 

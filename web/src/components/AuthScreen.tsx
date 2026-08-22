@@ -1,25 +1,9 @@
 import { useState } from "react";
-import { Mail, Lock, Loader2, CircleCheckBig, Smartphone, Sparkles } from "lucide-react";
+import { Mail, Lock, Loader2, CircleCheckBig, Info } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { ThemeToggle } from "./ThemeToggle";
 import { AppLogo } from "./AppLogo";
-import { SURVEY_STORAGE_KEY } from "./OnboardingFlow";
 import { t, tParts, isRTL } from "../lib/i18n";
-
-function readSurveyAnswers(): Record<string, unknown> {
-  try {
-    const raw = localStorage.getItem(SURVEY_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, string | null>;
-    return {
-      survey_hifz: parsed.hifz,
-      survey_murajiah: parsed.murajiah,
-      survey_qiyam: parsed.qiyam,
-    };
-  } catch {
-    return {};
-  }
-}
 
 function GoogleLogo({ size = 20 }: { size?: number }) {
   return (
@@ -32,15 +16,17 @@ function GoogleLogo({ size = 20 }: { size?: number }) {
   );
 }
 
-export function AuthScreen() {
+export type AuthMode = "signin" | "signup";
+
+export function AuthScreen({ initialMode = "signin" }: { initialMode?: AuthMode }) {
   const { signIn, signUp, signInWithGoogle } = useAuth();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState<string | null>(null);
-  const [waitlist, setWaitlist] = useState(true);
+  const inAppBrowser = /Instagram|FBAN|FBAV|FB_IAB|TikTok|Snapchat/.test(navigator.userAgent);
   const dir = isRTL ? "rtl" : "ltr";
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -51,10 +37,7 @@ export function AuthScreen() {
       if (mode === "signin") {
         await signIn(email, password);
       } else {
-        const result = await signUp(email, password, {
-          waitlist_mobile_app: waitlist,
-          ...readSurveyAnswers(),
-        });
+        const result = await signUp(email, password);
         if (result.needsEmailConfirmation) {
           setConfirmationEmail(email);
         }
@@ -116,32 +99,37 @@ export function AuthScreen() {
       <div className="w-full max-w-md" dir={dir}>
         <div className="text-center mb-8">
           <AppLogo size={72} className="mx-auto mb-4 shadow-emerald-900/40" />
+          <h1 className="text-2xl font-bold text-stone-100">
+            {mode === "signin" ? t(["auth", "signinTitle"]) : t(["auth", "signupTitle"])}
+          </h1>
           <p className="text-stone-400 text-sm mt-2">
             {mode === "signin" ? t(["auth", "signinSubtitle"]) : t(["auth", "signupSubtitle"])}
           </p>
         </div>
 
-        <div className="mb-4 flex items-start gap-3 bg-emerald-600/10 border border-emerald-600/30 rounded-xl px-4 py-3" dir={dir}>
-          <Sparkles size={18} className="text-emerald-600 shrink-0 mt-0.5" />
-          <p className="text-stone-200 text-xs leading-5">
-            {t(["auth", "waitlistInfo"])}
-          </p>
-        </div>
-
         <div className="bg-stone-900 rounded-2xl p-6 border border-stone-700 shadow-lg">
-          <button
-            onClick={handleGoogle}
-            className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-stone-800 border border-stone-700 text-stone-100 font-medium hover:bg-stone-700 transition-colors"
-          >
-            <GoogleLogo size={20} />
-            {t(["auth", "googleButton"])}
-          </button>
+          {inAppBrowser ? (
+            <div className="mb-5 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+              <Info size={18} className="mt-0.5 shrink-0 text-amber-500" />
+              <p className="text-xs leading-5 text-stone-300">{t(["auth", "inAppHint"])}</p>
+            </div>
+          ) : (
+            <>
+              <button
+                onClick={handleGoogle}
+                className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl bg-stone-800 border border-stone-700 text-stone-100 font-medium hover:bg-stone-700 transition-colors"
+              >
+                <GoogleLogo size={20} />
+                {t(["auth", "googleButton"])}
+              </button>
 
-          <div className="flex items-center gap-3 my-4">
-            <div className="flex-1 h-px bg-stone-700" />
-            <span className="text-stone-500 text-xs font-medium">{t(["auth", "or"])}</span>
-            <div className="flex-1 h-px bg-stone-700" />
-          </div>
+              <div className="flex items-center gap-3 my-4">
+                <div className="flex-1 h-px bg-stone-700" />
+                <span className="text-stone-500 text-xs font-medium">{t(["auth", "or"])}</span>
+                <div className="flex-1 h-px bg-stone-700" />
+              </div>
+            </>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
@@ -178,45 +166,6 @@ export function AuthScreen() {
 
             {error && (
               <p className="text-red-400 text-sm">{error}</p>
-            )}
-
-            {mode === "signup" && (
-              <button
-                type="button"
-                onClick={() => setWaitlist((w) => !w)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border transition-all ${isRTL ? "text-right" : "text-left"} ${
-                  waitlist
-                    ? "bg-emerald-600/10 border-emerald-600/40"
-                    : "bg-stone-800 border-stone-700"
-                }`}
-              >
-                <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                  waitlist ? "bg-emerald-600/20 text-emerald-400" : "bg-stone-700 text-stone-400"
-                }`}>
-                  <Smartphone size={18} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-medium ${waitlist ? "text-emerald-400" : "text-stone-300"}`}>
-                    {t(["auth", "waitlistTitle"])}
-                  </p>
-                  <p className="text-xs text-stone-500 leading-4 mt-0.5">
-                    {t(["auth", "waitlistSub"])}
-                  </p>
-                </div>
-                <div
-                  className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
-                    waitlist ? "bg-emerald-600" : "bg-stone-700"
-                  }`}
-                >
-                  <div
-                    className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                      waitlist
-                        ? isRTL ? "translate-x-0.5" : "translate-x-[22px]"
-                        : isRTL ? "translate-x-[22px]" : "translate-x-0.5"
-                    }`}
-                  />
-                </div>
-              </button>
             )}
 
             <button

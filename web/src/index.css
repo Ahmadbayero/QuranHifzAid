@@ -47,3 +47,415 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+@font-face {
+  font-family: "UthmanicHafs";
+  src: url("https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2") format("woff2");
+  font-display: swap;
+}
+
+.mushaf-stage {
+  padding-block: 0.25rem;
+  outline: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-y;
+}
+
+.mushaf-book {
+  position: relative;
+  width: min(100%, 48rem, calc((100dvh - 7rem) * 0.72));
+  aspect-ratio: 0.72;
+  transition: transform 180ms ease-out;
+  will-change: transform;
+}
+
+.mushaf-book.is-dragging {
+  transition: none;
+}
+
+.qcf-page-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: #fbf7ea;
+  box-shadow: 0 22px 55px rgb(28 25 23 / 0.2), inset 0 0 0 1px rgb(120 86 45 / 0.28);
+}
+
+.qcf-page {
+  container-type: inline-size;
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  padding: 3.5% 5% 2.5%;
+  color: #29241e;
+  background:
+    radial-gradient(circle at center, rgb(255 255 255 / 0.42), transparent 68%),
+    #fbf7ea;
+  box-shadow: inset 0 0 0 0.3rem #fbf7ea, inset 0 0 0 0.36rem rgb(123 88 43 / 0.28);
+}
+
+.qcf-page-meta {
+  display: flex;
+  min-height: 3.5%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid rgb(123 88 43 / 0.22);
+  padding-inline: 1%;
+  color: #75634e;
+  font-family: "UthmanicHafs", "Amiri", serif;
+  font-size: clamp(0.58rem, 2.1cqw, 0.9rem);
+  line-height: 1;
+}
+
+.qcf-page-location {
+  display: flex;
+  min-width: 0;
+  max-width: 68%;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 999px;
+  padding: 0.15rem 0.35rem;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+
+.qcf-page-location:hover,
+.qcf-page-location:focus-visible {
+  color: #3e3327;
+  background: rgb(123 88 43 / 0.1);
+  outline: none;
+}
+
+.qcf-page-location svg {
+  width: 0.8em;
+  height: 0.8em;
+  flex: none;
+}
+
+.qcf-page-lines {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: repeat(15, minmax(0, 1fr));
+  padding-block: 1.2%;
+}
+
+.qcf-opening-page-lines {
+  height: 56%;
+  flex: none;
+  margin-block: auto;
+  padding-block: 0;
+}
+
+.qcf-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  font-size: clamp(0.72rem, 3.85cqw, 1.78rem);
+  line-height: 1;
+}
+
+.qcf-word {
+  display: inline-block;
+  padding-inline: 0.055em;
+  color: #29241e;
+  transition: color 160ms ease, filter 160ms ease, background-color 160ms ease;
+}
+
+.qcf-page .qcf-word.text-stone-300 {
+  color: #4f463b;
+}
+
+.qcf-page .qcf-word.text-stone-600 {
+  color: #968a7b;
+}
+
+.qcf-page .qcf-word.text-emerald-500 {
+  color: #08785a;
+}
+
+.qcf-page .qcf-word.text-amber-500 {
+  border-radius: 0.25rem;
+  color: #a95308;
+  background: rgb(245 158 11 / 0.13);
+}
+
+.qcf-ayah-end {
+  margin-inline: 0.08em;
+  color: #765d3d;
+  font-size: 0.9em;
+}
+
+.qcf-surah-line {
+  margin-block: 0.08em;
+  border: 1px solid rgb(123 88 43 / 0.38);
+  border-radius: 999px;
+  color: #3e3327;
+  background: linear-gradient(90deg, transparent, rgb(180 140 83 / 0.13), transparent);
+  font-family: "UthmanicHafs", "Amiri Quran", serif;
+  font-size: clamp(0.68rem, 3.15cqw, 1.42rem);
+}
+
+.qcf-surah-line-button {
+  width: 100%;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.qcf-surah-line-button:hover,
+.qcf-surah-line-button:focus-visible {
+  border-color: rgb(123 88 43 / 0.62);
+  background-color: rgb(180 140 83 / 0.1);
+  outline: none;
+}
+
+.qcf-surah-line::before,
+.qcf-surah-line::after {
+  width: 8%;
+  height: 1px;
+  margin-inline: 3%;
+  content: "";
+  background: rgb(123 88 43 / 0.38);
+}
+
+.qcf-bismillah-line {
+  color: #342d25;
+  font-family: "UthmanicHafs", "Amiri Quran", serif;
+  font-size: clamp(0.7rem, 3.7cqw, 1.68rem);
+}
+
+.qcf-page-number {
+  display: flex;
+  min-height: 2.8%;
+  align-items: end;
+  justify-content: center;
+  color: #75634e;
+  font-family: "UthmanicHafs", "Amiri", serif;
+  font-size: clamp(0.52rem, 1.9cqw, 0.82rem);
+  line-height: 1;
+}
+
+.qcf-page-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 1rem;
+  color: #75634e;
+  background: rgb(251 247 234 / 0.94);
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+[data-theme="dark"] .qcf-page-shell {
+  background: #090a09;
+  box-shadow: 0 22px 55px rgb(0 0 0 / 0.58), inset 0 0 0 1px rgb(205 180 135 / 0.2);
+}
+
+[data-theme="dark"] .qcf-page {
+  color: #eee9dc;
+  background:
+    radial-gradient(circle at center, rgb(255 255 255 / 0.035), transparent 68%),
+    #0d0f0e;
+  box-shadow: inset 0 0 0 0.3rem #0d0f0e, inset 0 0 0 0.36rem rgb(205 180 135 / 0.2);
+}
+
+[data-theme="dark"] .qcf-page-meta,
+[data-theme="dark"] .qcf-page-number {
+  border-color: rgb(205 180 135 / 0.18);
+  color: #bcb3a4;
+}
+
+[data-theme="dark"] .qcf-page-location:hover,
+[data-theme="dark"] .qcf-page-location:focus-visible {
+  color: #f1eadc;
+  background: rgb(205 180 135 / 0.12);
+}
+
+[data-theme="dark"] .qcf-page .qcf-word {
+  color: #eee9dc;
+}
+
+[data-theme="dark"] .qcf-page .qcf-word.text-stone-300 {
+  color: #c9c1b3;
+}
+
+[data-theme="dark"] .qcf-page .qcf-word.text-stone-600 {
+  color: #625f59;
+}
+
+[data-theme="dark"] .qcf-page .qcf-word.text-emerald-500 {
+  color: #51d4a8;
+}
+
+[data-theme="dark"] .qcf-page .qcf-word.text-amber-500 {
+  color: #f6ad55;
+  background: rgb(246 173 85 / 0.14);
+}
+
+[data-theme="dark"] .qcf-ayah-end {
+  color: #b8a889;
+}
+
+[data-theme="dark"] .qcf-surah-line {
+  border-color: rgb(205 180 135 / 0.36);
+  color: #e3dacb;
+  background: linear-gradient(90deg, transparent, rgb(205 180 135 / 0.1), transparent);
+}
+
+[data-theme="dark"] .qcf-surah-line-button:hover,
+[data-theme="dark"] .qcf-surah-line-button:focus-visible {
+  border-color: rgb(205 180 135 / 0.62);
+  background-color: rgb(205 180 135 / 0.12);
+}
+
+[data-theme="dark"] .qcf-surah-line::before,
+[data-theme="dark"] .qcf-surah-line::after {
+  background: rgb(205 180 135 / 0.34);
+}
+
+[data-theme="dark"] .qcf-bismillah-line {
+  color: #eee6d7;
+}
+
+[data-theme="dark"] .qcf-page-message {
+  color: #c9c1b3;
+  background: rgb(13 15 14 / 0.95);
+}
+
+.mushaf-page-button {
+  position: absolute;
+  z-index: 10;
+  top: 50%;
+  display: flex;
+  width: 2.25rem;
+  height: 2.75rem;
+  transform: translateY(-50%);
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--stone-700));
+  border-radius: 999px;
+  color: rgb(var(--stone-300));
+  background: rgb(var(--stone-900) / 0.92);
+  box-shadow: 0 8px 20px rgb(28 25 23 / 0.14);
+  transition: color 160ms ease, background-color 160ms ease, opacity 160ms ease;
+}
+
+.mushaf-page-next {
+  left: -3.25rem;
+}
+
+.mushaf-page-previous {
+  right: -3.25rem;
+}
+
+.mushaf-page-button:hover:not(:disabled) {
+  color: rgb(var(--stone-100));
+  background: rgb(var(--stone-800));
+}
+
+.mushaf-page-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.25;
+}
+
+.mobile-reading-header,
+.mobile-reading-controls {
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+:root:not([data-theme="dark"]) .session-controls-panel {
+  border-color: #a8a29e;
+  background: #fafaf9;
+}
+
+:root:not([data-theme="dark"]) .session-mode-active {
+  color: #065f46;
+}
+
+[data-theme="dark"] .session-mode-active {
+  color: #84e8bf;
+}
+
+[data-theme="dark"] .mobile-reading-header,
+[data-theme="dark"] .session-controls-panel {
+  background: #000;
+}
+
+@media (max-width: 700px) {
+  body.mushaf-mobile-active {
+    overflow: hidden;
+  }
+
+  .mobile-reading-header.mobile-chrome-hidden {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+
+  .mobile-reading-controls.mobile-chrome-hidden {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(120%);
+  }
+
+  .mobile-reading-controls.mobile-chrome-hidden .session-controls-panel {
+    pointer-events: none;
+  }
+
+  .mushaf-stage {
+    position: fixed;
+    z-index: 10;
+    inset: 0;
+    width: 100dvw;
+    height: 100dvh;
+    padding: 0;
+  }
+
+  .mushaf-book {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    aspect-ratio: auto;
+  }
+
+  .qcf-page-shell {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .qcf-page {
+    padding: calc(4.25rem + env(safe-area-inset-top, 0px)) 1% calc(6rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: inset 0 0 0 1px rgb(123 88 43 / 0.28);
+  }
+
+  .qcf-line {
+    font-size: 4.2cqw;
+  }
+
+  .qcf-word {
+    padding-inline: 0.015em;
+  }
+
+  .qcf-page-meta {
+    font-size: 2.3cqw;
+  }
+
+  .qcf-surah-line {
+    font-size: 3.55cqw;
+  }
+
+  .qcf-bismillah-line {
+    font-size: 4.05cqw;
+  }
+
+  .mushaf-page-button {
+    display: none;
+  }
+}

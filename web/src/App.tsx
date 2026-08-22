@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useWebSocket, useAudioCapture, useInternetQuality, type ControlExtra } from "./hooks/useWebSocket";
 import { VerseDisplay } from "./components/VerseDisplay";
 import { SubscriptionBar } from "./components/SubscriptionBar";
-import { AuthScreen } from "./components/AuthScreen";
+import { AuthScreen, type AuthMode } from "./components/AuthScreen";
 import { OnboardingFlow } from "./components/OnboardingFlow";
 import { AppLogo } from "./components/AppLogo";
 import { WelcomeGuideModal } from "./components/WelcomeGuideModal";
@@ -58,8 +58,11 @@ export default function App() {
   const [onboardingDone, setOnboardingDone] = useState(
     () => localStorage.getItem("qha_onboarding_done") === "1",
   );
+  const [authMode, setAuthMode] = useState<AuthMode>("signin");
 
   const [mode, setMode] = useState<SessionMode>("normal");
+  const [pageBlurred, setPageBlurred] = useState(true);
+  const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [settingsByMode, setSettingsByMode] = useState<Record<SessionMode, SessionSettings>>({
     normal: defaultSettings("normal"),
     interactive: defaultSettings("interactive"),
@@ -78,6 +81,7 @@ export default function App() {
   const quizRemainingRef = useRef(0);
   const isReconnectRef = useRef(false);
   const refreshTimerRef = useRef<number>(0);
+  const mobileChromeTimerRef = useRef<number>(0);
   const sessionAudioRef = useRef<HTMLAudioElement | null>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const wakeLockRequestRef = useRef(false);
@@ -91,6 +95,18 @@ export default function App() {
   const stopCaptureRef = useRef<() => void>(() => {});
   const sessionChecksEnabled = fetchingToken || pendingStart || state !== "idle";
   const internetQuality = useInternetQuality(INFERENCE_API_BASE, sessionChecksEnabled);
+
+  const revealMobileChrome = useCallback(() => {
+    setMobileChromeVisible(true);
+    window.clearTimeout(mobileChromeTimerRef.current);
+    if (modeRef.current === "quiz" || !window.matchMedia("(max-width: 700px)").matches) return;
+    mobileChromeTimerRef.current = window.setTimeout(() => setMobileChromeVisible(false), 5000);
+  }, []);
+
+  useEffect(() => {
+    revealMobileChrome();
+    return () => window.clearTimeout(mobileChromeTimerRef.current);
+  }, [mode, revealMobileChrome]);
 
   const getSessionAudio = useCallback(() => {
     if (!sessionAudioRef.current) {
@@ -642,26 +658,34 @@ export default function App() {
 
   if (!user) {
     if (!onboardingDone) {
+      const openAuth = (mode: AuthMode) => {
+        localStorage.setItem("qha_onboarding_done", "1");
+        setAuthMode(mode);
+        setOnboardingDone(true);
+      };
       return (
         <OnboardingFlow
-          onFinish={() => {
-            localStorage.setItem("qha_onboarding_done", "1");
-            setOnboardingDone(true);
-          }}
+          onSignUp={() => openAuth("signup")}
+          onSignIn={() => openAuth("signin")}
         />
       );
     }
-    return <AuthScreen />;
+    return <AuthScreen initialMode={authMode} />;
   }
 
   const hasQuota = entitlement ? entitlement.total_remaining > 0 : false;
+  const sessionLive = recording || sessionChecksEnabled;
+  const mobileChromeHidden = mode !== "quiz" && !mobileChromeVisible;
   const displayVerse = issueVerse ?? verse ?? (state === "idle" ? previewVerse : null);
   const locationLabel = displayVerse
     ? `${displayVerse.surah_name} — ${displayVerse.surah}:${displayVerse.ayah}`
     : t(["navigator", "title"]);
 
   return (
-    <div className="relative min-h-screen bg-cream flex flex-col">
+    <div
+      className="relative min-h-screen bg-cream flex flex-col"
+      onPointerDown={mode === "quiz" ? undefined : revealMobileChrome}
+    >
       <StatusToasts
         connectionStatus={status}
         backgroundNoise={backgroundNoise}
@@ -669,12 +693,31 @@ export default function App() {
         internetLatencyMs={internetQuality.latencyMs}
       />
 
-      <header className="sticky top-0 z-40 w-full bg-cream/80 backdrop-blur-md border-b border-stone-700/60 px-3 sm:px-4 py-3">
+      <header className={`mobile-reading-header sticky top-0 z-40 w-full bg-cream/80 backdrop-blur-md border-b border-stone-700/60 px-3 sm:px-4 py-3${mobileChromeHidden ? " mobile-chrome-hidden" : ""}`}>
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <AppLogo size={32} />
           </div>
           <div className="flex items-center gap-1 shrink-0">
+            {mode !== "quiz" && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!sessionLive) setPageBlurred((current) => !current);
+                }}
+                disabled={sessionLive}
+                aria-pressed={pageBlurred}
+                aria-label={t(["app", pageBlurred ? "showPage" : "blurPage"])}
+                title={t(["app", pageBlurred ? "showPage" : "blurPage"])}
+                className={`rounded-full p-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                  pageBlurred
+                    ? "bg-stone-800 text-emerald-500"
+                    : "text-stone-500 hover:bg-stone-800 hover:text-stone-200"
+                }`}
+              >
+                {pageBlurred ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            )}
             <ThemeToggle />
             <UserMenu entitlement={entitlement} />
           </div>
@@ -721,15 +764,20 @@ export default function App() {
         />
       )}
 
-      <main className="flex-1 w-full max-w-4xl mx-auto flex flex-col items-center justify-center px-4 pb-28 sm:pb-32">
+      <main className={`flex-1 w-full max-w-5xl mx-auto flex flex-col items-center px-4 ${mode === "quiz" ? "justify-center pb-28 sm:pb-32" : "justify-start pb-16"}`}>
         <VerseDisplay
           verse={displayVerse}
           state={state}
+          mode={mode}
           detectHint={detectHint}
           turnHint={turnHint}
+          sessionActive={state !== "idle"}
+          autoDetect={mode === "normal" && settingsByMode.normal.auto_detect}
           locationLabel={locationLabel}
           onLocationClick={() => setShowNavigator(true)}
           revealVerse={mode === "teacher" && settingsByMode.teacher.show_verse}
+          revealPage={!pageBlurred && !sessionLive}
+          blurPage={pageBlurred && !sessionLive}
         />
 
         {error && (
@@ -764,6 +812,7 @@ export default function App() {
         recording={recording}
         preparing={preparing}
         disabled={!hasQuota}
+        mobileVisible={sessionLive || !mobileChromeHidden}
         onModeSelect={handleModeSelect}
         onToggle={handleToggle}
       />

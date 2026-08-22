@@ -70,7 +70,7 @@ export function EntityPicker({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-start justify-center p-4 pt-16 sm:pt-24">
+    <div className="fixed inset-0 z-[70] flex items-start justify-center p-4 pt-10 sm:pt-16">
       <button onClick={onClose} className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" aria-label="Close picker" />
       <div
         className="relative w-full max-w-md rounded-3xl border border-stone-700 bg-stone-900 shadow-2xl animate-slide-down overflow-hidden"
@@ -96,7 +96,7 @@ export function EntityPicker({
             <X size={14} />
           </button>
         </div>
-        <div ref={listRef} className="max-h-[60vh] overflow-y-auto py-1">
+        <div ref={listRef} className="max-h-[82vh] overflow-y-auto py-1">
           {results.length === 0 && (
             <p className="px-4 py-6 text-center text-sm text-stone-500">{emptyText}</p>
           )}

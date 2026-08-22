@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import FastAPI, Request, HTTPException, Depends
+from fastapi import FastAPI, Request, Response, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -8,6 +8,7 @@ from api.config import settings
 from api.auth import verify_internal_bearer, verify_supabase_jwt, get_user_id
 from api.entitlements import get_remaining_seconds, request_inference_session, record_usage_for_session, add_purchased_seconds
 from api.billing import create_checkout, get_dodo
+from api.quran_foundation import QuranFoundationError, quran_foundation
 from dodopayments import AuthenticationError as DodoAuthError, APIConnectionError as DodoConnError, APIStatusError
 from api.supabase_client import get_supabase
 
@@ -53,6 +54,41 @@ async def get_me(claims: dict = Depends(verify_supabase_jwt)):
         "email": email,
         "entitlement": entitlement,
     }
+
+
+@app.get("/api/quran/verse/{surah}/{ayah}/page")
+async def get_mushaf_page_for_verse(
+    surah: int,
+    ayah: int,
+    response: Response,
+    _: dict = Depends(verify_supabase_jwt),
+):
+    if not 1 <= surah <= 114 or ayah < 1:
+        raise HTTPException(status_code=400, detail="Invalid Quran verse")
+    try:
+        page = await quran_foundation.get_page_for_verse(surah, ayah)
+    except QuranFoundationError as exc:
+        logger.warning("Mushaf page request failed: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc))
+    response.headers["Cache-Control"] = "private, max-age=21600"
+    return page
+
+
+@app.get("/api/quran/pages/{page_number}")
+async def get_mushaf_page(
+    page_number: int,
+    response: Response,
+    _: dict = Depends(verify_supabase_jwt),
+):
+    try:
+        page = await quran_foundation.get_page(page_number)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except QuranFoundationError as exc:
+        logger.warning("Mushaf page request failed: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc))
+    response.headers["Cache-Control"] = "private, max-age=21600"
+    return page
 
 
 @app.post("/api/inference/request")

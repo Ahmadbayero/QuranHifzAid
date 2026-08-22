@@ -81,6 +81,7 @@ export interface CanonicalVerse {
 
 export interface VersePayload extends CanonicalVerse {
   word_index: number;
+  tracker_words?: string[];
   flat_index: number;
   next_verse?: CanonicalVerse | null;
   detail?: string;

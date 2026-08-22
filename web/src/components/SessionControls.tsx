@@ -7,6 +7,7 @@ interface Props {
   recording: boolean;
   preparing?: boolean;
   disabled?: boolean;
+  mobileVisible?: boolean;
   onModeSelect: (mode: SessionMode) => void;
   onToggle: () => void;
 }
@@ -18,14 +19,14 @@ const MODES: { id: SessionMode; icon: typeof BookOpenText; key: string }[] = [
   { id: "teacher", icon: GraduationCap, key: "teacher" },
 ];
 
-export function SessionControls({ mode, recording, preparing, disabled, onModeSelect, onToggle }: Props) {
+export function SessionControls({ mode, recording, preparing, disabled, mobileVisible = true, onModeSelect, onToggle }: Props) {
   return (
     <div
-      className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-3 sm:pb-4 pointer-events-none"
+      className={`mobile-reading-controls fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-3 sm:pb-4 pointer-events-none${mobileVisible ? "" : " mobile-chrome-hidden"}`}
       role="group"
       aria-label={t(["modes", "label"])}
     >
-      <div className="pointer-events-auto flex w-full max-w-2xl items-center gap-1 rounded-2xl border border-stone-700 bg-stone-900/95 backdrop-blur-md p-1.5 shadow-2xl shadow-stone-950/30">
+      <div className="session-controls-panel pointer-events-auto flex w-full max-w-2xl items-center gap-1 rounded-2xl border border-stone-700 bg-stone-900/95 backdrop-blur-md p-1.5 shadow-2xl shadow-stone-950/30">
         {MODES.map(({ id, icon: Icon, key }) => (
           <button
             key={id}
@@ -33,9 +34,9 @@ export function SessionControls({ mode, recording, preparing, disabled, onModeSe
             disabled={preparing}
             aria-pressed={mode === id}
             title={t(["modes", key, "label"])}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 sm:px-3 py-2.5 text-sm font-semibold transition-all disabled:opacity-50 ${
+            className={`session-mode-button flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 sm:px-3 py-2.5 text-sm font-semibold transition-all disabled:opacity-50 ${
               mode === id
-                ? "bg-stone-700 text-emerald-300 shadow-inner"
+                ? "session-mode-active bg-stone-700 text-emerald-300 shadow-inner"
                 : "text-stone-400 hover:text-stone-200 hover:bg-stone-800"
             }`}
           >

@@ -1,20 +1,27 @@
 import { useMemo, type CSSProperties } from "react";
-import type { VersePayload } from "../types";
+import { Mic } from "lucide-react";
+import type { SessionMode, VersePayload } from "../types";
 import { t, isRTL } from "../lib/i18n";
 import { SurahNavigatorTrigger } from "./SurahNavigator";
+import { MushafPage } from "./MushafPage";
 
 interface Props {
   verse: VersePayload | null;
   state: string;
+  mode: SessionMode;
   detectHint?: string | null;
   turnHint?: string | null;
+  sessionActive?: boolean;
+  autoDetect?: boolean;
   locationLabel?: string | null;
   onLocationClick?: () => void;
   /** Teacher mode (default): show the whole verse while the user recites. */
   revealVerse?: boolean;
+  revealPage?: boolean;
+  blurPage?: boolean;
 }
 
-export function VerseDisplay({ verse, state, detectHint, turnHint, locationLabel, onLocationClick, revealVerse }: Props) {
+export function VerseDisplay({ verse, state, mode, detectHint, turnHint, sessionActive, autoDetect, locationLabel, onLocationClick, revealVerse, revealPage, blurPage }: Props) {
   const words = useMemo(() => {
     if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
@@ -48,10 +55,43 @@ export function VerseDisplay({ verse, state, detectHint, turnHint, locationLabel
       default: return state;
     }
   })();
+  const guidanceLabel = turnHint ?? stateLabel;
+  const guidanceColor = turnHint ? "text-sky-400" : stateColors[state] ?? "text-stone-400";
+
+  const renderQuizWords = () => words.map((word, i) => {
+    let className = "text-stone-600 select-none";
+    let style: CSSProperties = { filter: "blur(3px)" };
+    if (appReciting) {
+      // The app recites this verse aloud — show it fully.
+      className = "text-stone-200";
+      style = {};
+    } else if (revealVerse) {
+      // Learning the verse: keep it all visible, still highlight
+      // the recitation position.
+      className = "text-stone-200";
+      style = {};
+      if (i < currentWord) {
+        className = "text-emerald-400";
+      } else if (i === currentWord) {
+        className = "text-amber-400 font-bold";
+      }
+    } else if (i < currentWord) {
+      className = "text-emerald-400";
+      style = {};
+    } else if (i === currentWord) {
+      className = "text-amber-400 font-bold";
+      style = {};
+    }
+    return (
+      <span key={i} className={className} style={style}>
+        {word}{i < words.length - 1 ? "\u00A0" : ""}
+      </span>
+    );
+  });
 
   return (
-    <div className="flex flex-col items-center gap-6 px-4 py-8 w-full">
-      {locationLabel && (
+    <div className={`flex w-full flex-col items-center ${mode === "quiz" ? "gap-3 px-0 py-4 sm:gap-4 sm:px-4 sm:py-6" : "gap-2 px-0 py-1 sm:px-1 sm:py-2"}`}>
+      {mode === "quiz" && locationLabel && (
         <div className="text-center">
           {onLocationClick ? (
             <SurahNavigatorTrigger label={locationLabel} onOpen={onLocationClick} />
@@ -61,77 +101,109 @@ export function VerseDisplay({ verse, state, detectHint, turnHint, locationLabel
         </div>
       )}
 
-      {turnHint && (
+      {mode === "quiz" && turnHint && (
         <p className="text-xs font-semibold uppercase tracking-wide text-sky-400/90" dir={isRTL ? "rtl" : "ltr"}>
           {turnHint}
         </p>
       )}
 
-      <div
-        className="w-full max-w-3xl text-right text-2xl sm:text-3xl md:text-4xl leading-loose break-words whitespace-normal"
-        dir="rtl"
-        lang="ar"
-        style={{ fontFamily: "'Amiri Quran', 'Amiri', serif", overflowWrap: "anywhere" }}
-      >
-        {words.length > 0 ? (
-          words.map((word, i) => {
-            let className = "text-stone-600 select-none";
-            let style: CSSProperties = { filter: "blur(3px)" };
-            if (appReciting) {
-              // The app recites this verse aloud — show it fully.
-              className = "text-stone-200";
-              style = {};
-            } else if (revealVerse) {
-              // Learning the verse: keep it all visible, still highlight
-              // the recitation position.
-              className = "text-stone-200";
-              style = {};
-              if (i < currentWord) {
-                className = "text-emerald-400";
-              } else if (i === currentWord) {
-                className = "text-amber-400 font-bold";
-              }
-            } else if (i < currentWord) {
-              className = "text-emerald-400";
-              style = {};
-            } else if (i === currentWord) {
-              className = "text-amber-400 font-bold";
-              style = {};
-            }
-            return (
-              <span key={i} className={className} style={style}>
-                {word}{i < words.length - 1 ? "\u00A0" : ""}
-              </span>
-            );
-          })
-        ) : (
-          <span className="text-stone-400 text-xl text-center block" dir={isRTL ? "rtl" : "ltr"}>
-            {t(["verse", "startRecitingHint"])}
-          </span>
-        )}
-      </div>
-
-      {!appReciting && verse?.next_verse && (
-        <div className="w-full max-w-3xl border-t border-stone-700 pt-5" dir={isRTL ? "rtl" : "ltr"}>
-          <p className="mb-2 text-center text-sm font-medium text-stone-400">
-            {verse.next_verse.surah_name} — {verse.next_verse.surah}:{verse.next_verse.ayah}
-          </p>
-          <p
-            className="text-right text-xl sm:text-2xl leading-loose text-stone-500 select-none"
+      {mode === "quiz" ? (
+        <>
+          <div
+            className="w-full max-w-3xl break-words whitespace-normal text-right text-2xl leading-loose sm:text-3xl md:text-4xl"
             dir="rtl"
             lang="ar"
-            style={{ fontFamily: "'Amiri Quran', 'Amiri', serif", filter: "blur(4px)" }}
+            style={{ fontFamily: "'Amiri Quran', 'Amiri', serif", overflowWrap: "anywhere" }}
           >
-            {verse.next_verse.text}
-          </p>
+            {words.length > 0 ? renderQuizWords() : (
+              <span className="block text-center text-xl text-stone-400" dir={isRTL ? "rtl" : "ltr"}>
+                {t(["verse", "startRecitingHint"])}
+              </span>
+            )}
+          </div>
+
+          {!appReciting && verse?.next_verse && (
+            <div className="w-full max-w-3xl border-t border-stone-700 pt-5" dir={isRTL ? "rtl" : "ltr"}>
+              <p className="mb-2 text-center text-sm font-medium text-stone-400">
+                {verse.next_verse.surah_name} — {verse.next_verse.surah}:{verse.next_verse.ayah}
+              </p>
+              <p
+                className="select-none text-right text-xl leading-loose text-stone-500 sm:text-2xl"
+                dir="rtl"
+                lang="ar"
+                style={{ fontFamily: "'Amiri Quran', 'Amiri', serif", filter: "blur(4px)" }}
+              >
+                {verse.next_verse.text}
+              </p>
+            </div>
+          )}
+        </>
+      ) : verse ? (
+        <MushafPage
+          verse={verse}
+          state={state}
+          revealVerse={revealVerse}
+          revealPage={revealPage}
+          blurPage={blurPage}
+          onLocationClick={onLocationClick}
+        />
+      ) : autoDetect ? (
+        <div className="flex min-h-[calc(100dvh-9rem)] w-full items-center justify-center px-4 pb-20" dir={isRTL ? "rtl" : "ltr"}>
+          <div className="flex w-full max-w-md flex-col items-center text-center">
+            <div className={`mb-6 flex h-20 w-20 items-center justify-center rounded-full border ${
+              sessionActive
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500 shadow-lg shadow-emerald-950/20"
+                : "border-stone-700 bg-stone-900/80 text-stone-400"
+            }`}>
+              <Mic size={32} className={sessionActive ? "animate-pulse" : ""} />
+            </div>
+            <h2 className="text-2xl font-semibold tracking-tight text-stone-200 sm:text-3xl">
+              {t(["verse", "autoDetectTitle"])}
+            </h2>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-stone-400 sm:text-base">
+              {t(["verse", "autoDetectDescription"])}
+            </p>
+            {sessionActive ? (
+              <div
+                className="mt-6 inline-flex items-center gap-2 rounded-full border border-stone-700 bg-stone-900/90 px-4 py-2 text-sm font-semibold shadow-lg"
+                role="status"
+                aria-live="polite"
+              >
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
+                <span className={guidanceColor}>{guidanceLabel}</span>
+              </div>
+            ) : (
+              <p className="mt-6 text-sm font-medium text-emerald-500">{t(["verse", "startRecitingHint"])}</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <span className="block py-20 text-center text-xl text-stone-400" dir={isRTL ? "rtl" : "ltr"}>
+          {t(["verse", "startRecitingHint"])}
+        </span>
+      )}
+
+      {mode !== "quiz" && sessionActive && verse && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[5.25rem] z-30 flex justify-center px-4 sm:bottom-24">
+          <div
+            className="inline-flex items-center gap-2 rounded-full border border-stone-700 bg-stone-900/95 px-4 py-2 text-sm font-semibold shadow-xl backdrop-blur-md"
+            role="status"
+            aria-live="polite"
+            dir={isRTL ? "rtl" : "ltr"}
+          >
+            <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true" />
+            <span className={guidanceColor}>{guidanceLabel}</span>
+          </div>
         </div>
       )}
 
-      <div className="flex items-center gap-4 text-sm">
-        <span className={stateColors[state] ?? "text-stone-500"} dir={isRTL ? "rtl" : "ltr"}>
-          {stateLabel}
-        </span>
-      </div>
+      {mode === "quiz" && (
+        <div className="flex items-center gap-4 text-sm">
+          <span className={stateColors[state] ?? "text-stone-500"} dir={isRTL ? "rtl" : "ltr"}>
+            {stateLabel}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

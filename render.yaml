@@ -29,6 +29,12 @@ services:
         sync: false
       - key: INFERENCE_TOKEN_SECRET
         sync: false
+      - key: QF_CLIENT_ID
+        sync: false
+      - key: QF_CLIENT_SECRET
+        sync: false
+      - key: QF_ENVIRONMENT
+        value: production
       - key: APP_API_URL
         sync: false
       - key: FRONTEND_URL

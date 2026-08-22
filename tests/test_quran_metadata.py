@@ -130,6 +130,7 @@ def test_location_payload(index):
     assert payload["surah"] == 18
     assert payload["ayah"] == 75
     assert payload["word_index"] == 0
+    assert payload["tracker_words"] == index.verses[payload["verse_index"]]["norm"].split()
     assert payload["flat_index"] == index.flat_index_at(18, 75)
     assert payload["verse_index"] == index.verse_index_at(18, 75)
     assert payload["text"] == index.verses[payload["verse_index"]]["text"]

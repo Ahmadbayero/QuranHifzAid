@@ -205,6 +205,7 @@ class QuranIndex:
             "ayah": verse["ayah"],
             "text": verse["text"],
             "word_index": position.word_idx,
+            "tracker_words": verse["norm"].split(),
             "flat_index": bounded,
             "next_verse": next_verse,
         }

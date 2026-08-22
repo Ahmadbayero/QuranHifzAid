@@ -33,6 +33,35 @@ export interface CheckoutResponse {
   session_id: string;
 }
 
+export interface MushafWord {
+  position: number;
+  line_number: number;
+  char_type_name: string;
+  code_v2: string;
+  text_qpc_hafs: string;
+  text_uthmani_simple: string;
+}
+
+export interface MushafVerse {
+  verse_key: string;
+  chapter_id: number;
+  verse_number: number;
+  juz_number: number;
+  hizb_number: number;
+  words: MushafWord[];
+}
+
+export interface MushafPage {
+  page_number: number;
+  total_pages: number;
+  mushaf_id: number;
+  font_url: string;
+  verses: MushafVerse[];
+}
+
+const MUSHAF_CACHE_MS = 6 * 60 * 60 * 1000;
+const mushafPageCache = new Map<string, { expiresAt: number; request: Promise<MushafPage> }>();
+
 async function authFetch(path: string, options: RequestInit = {}) {
   const {
     data: { session },
@@ -65,6 +94,35 @@ export async function getMe(): Promise<MeResponse> {
 export async function requestInferenceSession(): Promise<InferenceSessionResponse> {
   const res = await authFetch("/api/inference/request", { method: "POST" });
   return res.json();
+}
+
+function fetchMushafPage(path: string): Promise<MushafPage> {
+  const cached = mushafPageCache.get(path);
+  if (cached && cached.expiresAt > Date.now()) return cached.request;
+  if (cached) mushafPageCache.delete(path);
+  const request = authFetch(path)
+    .then((res) => res.json() as Promise<MushafPage>)
+    .then((page) => {
+      const pagePath = `/api/quran/pages/${page.page_number}`;
+      if (pagePath !== path) {
+        mushafPageCache.set(pagePath, { expiresAt: Date.now() + MUSHAF_CACHE_MS, request: Promise.resolve(page) });
+      }
+      return page;
+    })
+    .catch((error) => {
+      mushafPageCache.delete(path);
+      throw error;
+    });
+  mushafPageCache.set(path, { expiresAt: Date.now() + MUSHAF_CACHE_MS, request });
+  return request;
+}
+
+export function getMushafPage(pageNumber: number): Promise<MushafPage> {
+  return fetchMushafPage(`/api/quran/pages/${pageNumber}`);
+}
+
+export function getMushafPageForVerse(surah: number, ayah: number): Promise<MushafPage> {
+  return fetchMushafPage(`/api/quran/verse/${surah}/${ayah}/page`);
 }
 
 export function decodeJwtExp(token: string): number | null {
