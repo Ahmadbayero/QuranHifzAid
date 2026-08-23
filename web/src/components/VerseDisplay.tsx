@@ -4,6 +4,7 @@ import type { SessionMode, VersePayload } from "../types";
 import { t, isRTL } from "../lib/i18n";
 import { SurahNavigatorTrigger } from "./SurahNavigator";
 import { MushafPage } from "./MushafPage";
+import type { QuranReciterId } from "../lib/api";
 
 interface Props {
   verse: VersePayload | null;
@@ -19,9 +20,11 @@ interface Props {
   revealVerse?: boolean;
   revealPage?: boolean;
   blurPage?: boolean;
+  allowVerseActions?: boolean;
+  reciterId: QuranReciterId;
 }
 
-export function VerseDisplay({ verse, state, mode, detectHint, turnHint, sessionActive, autoDetect, locationLabel, onLocationClick, revealVerse, revealPage, blurPage }: Props) {
+export function VerseDisplay({ verse, state, mode, detectHint, turnHint, sessionActive, autoDetect, locationLabel, onLocationClick, revealVerse, revealPage, blurPage, allowVerseActions, reciterId }: Props) {
   const words = useMemo(() => {
     if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
@@ -145,6 +148,8 @@ export function VerseDisplay({ verse, state, mode, detectHint, turnHint, session
           revealVerse={revealVerse}
           revealPage={revealPage}
           blurPage={blurPage}
+          allowVerseActions={allowVerseActions}
+          reciterId={reciterId}
           onLocationClick={onLocationClick}
         />
       ) : autoDetect ? (

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Settings } from "lucide-react";
 import { useWebSocket, useAudioCapture, useInternetQuality, type ControlExtra } from "./hooks/useWebSocket";
 import { VerseDisplay } from "./components/VerseDisplay";
 import { SubscriptionBar } from "./components/SubscriptionBar";
@@ -8,14 +8,14 @@ import { OnboardingFlow } from "./components/OnboardingFlow";
 import { AppLogo } from "./components/AppLogo";
 import { WelcomeGuideModal } from "./components/WelcomeGuideModal";
 import { StatusToasts } from "./components/StatusToasts";
-import { ThemeToggle } from "./components/ThemeToggle";
 import { UserMenu } from "./components/UserMenu";
+import { ReadingSettingsModal } from "./components/ReadingSettingsModal";
 import { SubscriptionModal } from "./components/SubscriptionModal";
 import { SessionControls } from "./components/SessionControls";
 import { SessionSettingsModal } from "./components/SessionSettingsModal";
 import { SurahNavigator } from "./components/SurahNavigator";
 import { useAuth } from "./hooks/useAuth";
-import { getMe, requestInferenceSession, decodeJwtExp, type Entitlement } from "./lib/api";
+import { getMe, requestInferenceSession, decodeJwtExp, QURAN_RECITERS, type Entitlement, type QuranReciterId } from "./lib/api";
 import { QURAN_METADATA, fetchSurahAyahs, warmQuranData } from "./lib/quran";
 import { defaultSettings } from "./lib/session";
 import { t } from "./lib/i18n";
@@ -62,6 +62,10 @@ export default function App() {
 
   const [mode, setMode] = useState<SessionMode>("normal");
   const [pageBlurred, setPageBlurred] = useState(true);
+  const [reciterId, setReciterId] = useState<QuranReciterId>(() => {
+    const stored = Number(localStorage.getItem("qha_reciter_id"));
+    return QURAN_RECITERS.some((reciter) => reciter.id === stored) ? stored as QuranReciterId : 10;
+  });
   const [mobileChromeVisible, setMobileChromeVisible] = useState(true);
   const [settingsByMode, setSettingsByMode] = useState<Record<SessionMode, SessionSettings>>({
     normal: defaultSettings("normal"),
@@ -70,6 +74,7 @@ export default function App() {
     teacher: defaultSettings("teacher"),
   });
   const [showModeSettings, setShowModeSettings] = useState(false);
+  const [showReadingSettings, setShowReadingSettings] = useState(false);
   const [showNavigator, setShowNavigator] = useState(false);
   // Static bundled metadata — always available synchronously (no API wait).
   const metadata: QuranMetadata = QURAN_METADATA;
@@ -95,6 +100,10 @@ export default function App() {
   const stopCaptureRef = useRef<() => void>(() => {});
   const sessionChecksEnabled = fetchingToken || pendingStart || state !== "idle";
   const internetQuality = useInternetQuality(INFERENCE_API_BASE, sessionChecksEnabled);
+
+  useEffect(() => {
+    localStorage.setItem("qha_reciter_id", String(reciterId));
+  }, [reciterId]);
 
   const revealMobileChrome = useCallback(() => {
     setMobileChromeVisible(true);
@@ -699,26 +708,15 @@ export default function App() {
             <AppLogo size={32} />
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {mode !== "quiz" && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!sessionLive) setPageBlurred((current) => !current);
-                }}
-                disabled={sessionLive}
-                aria-pressed={pageBlurred}
-                aria-label={t(["app", pageBlurred ? "showPage" : "blurPage"])}
-                title={t(["app", pageBlurred ? "showPage" : "blurPage"])}
-                className={`rounded-full p-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                  pageBlurred
-                    ? "bg-stone-800 text-emerald-500"
-                    : "text-stone-500 hover:bg-stone-800 hover:text-stone-200"
-                }`}
-              >
-                {pageBlurred ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
-            )}
-            <ThemeToggle />
+            <button
+              type="button"
+              onClick={() => setShowReadingSettings(true)}
+              aria-label={t(["readingSettings", "open"])}
+              title={t(["readingSettings", "open"])}
+              className="rounded-full p-2 text-stone-500 transition-colors hover:bg-stone-800 hover:text-stone-200"
+            >
+              <Settings size={18} />
+            </button>
             <UserMenu entitlement={entitlement} />
           </div>
         </div>
@@ -755,6 +753,17 @@ export default function App() {
         />
       )}
 
+      {showReadingSettings && (
+        <ReadingSettingsModal
+          pageBlurred={pageBlurred}
+          blurDisabled={sessionLive}
+          reciterId={reciterId}
+          onBlurChange={setPageBlurred}
+          onReciterChange={setReciterId}
+          onClose={() => setShowReadingSettings(false)}
+        />
+      )}
+
       {showNavigator && (
         <SurahNavigator
           surahs={metadata.surahs}
@@ -778,6 +787,8 @@ export default function App() {
           revealVerse={mode === "teacher" && settingsByMode.teacher.show_verse}
           revealPage={!pageBlurred && !sessionLive}
           blurPage={pageBlurred && !sessionLive}
+          allowVerseActions={!sessionLive}
+          reciterId={reciterId}
         />
 
         {error && (

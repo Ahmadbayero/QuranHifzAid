@@ -1,4 +1,5 @@
-import { ArrowRight, AudioLines, BookOpenCheck, Check, Mic, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, AudioLines, BookOpenCheck, Check, Chrome, Copy, Mic, Smartphone, Sparkles } from "lucide-react";
 import { AppLogo } from "./AppLogo";
 import { ThemeToggle } from "./ThemeToggle";
 import { isRTL, t } from "../lib/i18n";
@@ -8,13 +9,115 @@ interface OnboardingFlowProps {
   onSignIn: () => void;
 }
 
+function isInAppBrowser() {
+  return /Instagram|FBAN|FBAV|FB_IAB|TikTok|Snapchat/.test(navigator.userAgent);
+}
+
 export function OnboardingFlow({ onSignUp, onSignIn }: OnboardingFlowProps) {
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const inApp = useMemo(isInAppBrowser, []);
   const dir = isRTL ? "rtl" : "ltr";
   const benefits = [
     { icon: Mic, key: "listen" },
     { icon: AudioLines, key: "correct" },
     { icon: BookOpenCheck, key: "practice" },
   ] as const;
+
+  const startSignUp = () => {
+    if (inApp) {
+      setShowInstallGuide(true);
+      window.scrollTo({ top: 0 });
+    } else {
+      onSignUp();
+    }
+  };
+
+  const copyLink = async () => {
+    const url = window.location.origin;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = url;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2500);
+  };
+
+  if (showInstallGuide) {
+    return (
+      <div className="relative min-h-screen overflow-hidden bg-cream" dir={dir}>
+        <div className="pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-emerald-500/15 blur-3xl" />
+        <header className="relative z-10 mx-auto flex w-full max-w-lg items-center justify-between px-5 py-5">
+          <button
+            onClick={() => setShowInstallGuide(false)}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-700 bg-stone-900 text-stone-400 transition-colors hover:text-stone-100"
+            aria-label={t(["onboarding", "chrome", "back"])}
+          >
+            <ArrowLeft size={18} className={isRTL ? "rotate-180" : ""} />
+          </button>
+          <ThemeToggle />
+        </header>
+
+        <main className="relative z-10 mx-auto w-full max-w-lg px-5 pb-12 pt-2">
+          <div className="animate-fade-up text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-600/30 bg-emerald-600/10 text-emerald-600">
+              <Smartphone size={28} />
+            </div>
+            <h1 className="mt-5 text-3xl font-bold tracking-tight text-stone-100">
+              {t(["onboarding", "chrome", "title"])}
+            </h1>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-stone-400">
+              {t(["onboarding", "chrome", "inAppWarning"])}
+            </p>
+          </div>
+
+          <div className="mt-7 rounded-2xl border border-stone-700 bg-stone-900 p-5 shadow-lg">
+            <ol className="space-y-5">
+              {["step1", "step2", "step3", "step4"].map((key, index) => (
+                <li key={key} className="flex gap-3 text-sm leading-6 text-stone-300">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600/15 text-xs font-bold text-emerald-600">
+                    {index + 1}
+                  </span>
+                  <span>{t(["onboarding", "chrome", key])}</span>
+                </li>
+              ))}
+            </ol>
+
+            <button
+              onClick={copyLink}
+              className={`mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold transition-all active:scale-[0.98] ${
+                copied
+                  ? "bg-emerald-600 text-white"
+                  : "border border-stone-700 bg-stone-800 text-stone-100 hover:bg-stone-700"
+              }`}
+            >
+              {copied ? <Check size={18} /> : <Copy size={18} />}
+              {copied ? t(["onboarding", "chrome", "copied"]) : t(["onboarding", "chrome", "copyLink"])}
+            </button>
+          </div>
+
+          <div className="mt-5 text-center">
+            <div className="mb-3 flex items-center justify-center gap-2 text-xs text-stone-500">
+              <Chrome size={15} className="text-emerald-600" />
+              {t(["onboarding", "chrome", "reopenHint"])}
+            </div>
+            <button
+              onClick={onSignUp}
+              className="w-full rounded-2xl bg-emerald-600 px-6 py-4 text-base font-semibold text-white shadow-lg shadow-emerald-900/25 transition-all hover:bg-emerald-700 active:scale-[0.98]"
+            >
+              {t(["onboarding", "chrome", "ctaInApp"])}
+            </button>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-cream" dir={dir}>
@@ -52,7 +155,7 @@ export function OnboardingFlow({ onSignUp, onSignIn }: OnboardingFlowProps) {
 
           <div className="mt-7 flex flex-col items-center gap-3 lg:items-start">
             <button
-              onClick={onSignUp}
+              onClick={startSignUp}
               className="group flex w-full max-w-sm items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-4 text-lg font-semibold text-white shadow-lg shadow-emerald-900/25 transition-all hover:bg-emerald-700 active:scale-[0.98] sm:w-auto sm:min-w-64"
             >
               {t(["onboarding", "cta"])}

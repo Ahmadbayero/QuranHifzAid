@@ -125,6 +125,39 @@ export function getMushafPageForVerse(surah: number, ayah: number): Promise<Mush
   return fetchMushafPage(`/api/quran/verse/${surah}/${ayah}/page`);
 }
 
+export const QURAN_RECITERS = [
+  { id: 1, name: "AbdulBaset AbdulSamad", style: "Mujawwad" },
+  { id: 2, name: "AbdulBaset AbdulSamad", style: "Murattal" },
+  { id: 3, name: "Abdur-Rahman as-Sudais" },
+  { id: 4, name: "Abu Bakr al-Shatri" },
+  { id: 5, name: "Hani ar-Rifai" },
+  { id: 6, name: "Mahmoud Khalil Al-Husary" },
+  { id: 7, name: "Yasser Al-Dossary" },
+  { id: 9, name: "Mohamed Siddiq al-Minshawi", style: "Murattal" },
+  { id: 10, name: "Sa'ud ash-Shuraym" },
+  { id: 11, name: "Mohamed al-Tablawi" },
+] as const;
+
+export type QuranReciterId = typeof QURAN_RECITERS[number]["id"];
+
+const RECITER_AUDIO_PATHS: Record<QuranReciterId, string> = {
+  1: "https://verses.quran.foundation/AbdulBaset/Mujawwad/mp3",
+  2: "https://verses.quran.foundation/AbdulBaset/Murattal/mp3",
+  3: "https://verses.quran.foundation/Sudais/mp3",
+  4: "https://verses.quran.foundation/Shatri/mp3",
+  5: "https://verses.quran.foundation/Rifai/mp3",
+  6: "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps",
+  7: "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps",
+  9: "https://verses.quran.foundation/Minshawi/Murattal/mp3",
+  10: "https://verses.quran.foundation/Shuraym/mp3",
+  11: "https://mirrors.quranicaudio.com/everyayah/Mohammad_al_Tablaway_128kbps",
+};
+
+export function getVerseAudioUrl(reciterId: QuranReciterId, surah: number, ayah: number): string {
+  const fileName = `${String(surah).padStart(3, "0")}${String(ayah).padStart(3, "0")}.mp3`;
+  return `${RECITER_AUDIO_PATHS[reciterId]}/${fileName}`;
+}
+
 export function decodeJwtExp(token: string): number | null {
   try {
     const payload = token.split(".")[1];
