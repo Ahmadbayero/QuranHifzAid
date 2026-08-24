@@ -10,6 +10,7 @@ interface Props {
   verse: VersePayload | null;
   state: string;
   mode: SessionMode;
+  legacyLayout?: boolean;
   detectHint?: string | null;
   turnHint?: string | null;
   sessionActive?: boolean;
@@ -21,10 +22,11 @@ interface Props {
   revealPage?: boolean;
   blurPage?: boolean;
   allowVerseActions?: boolean;
+  mobileChromeVisible?: boolean;
   reciterId: QuranReciterId;
 }
 
-export function VerseDisplay({ verse, state, mode, detectHint, turnHint, sessionActive, autoDetect, locationLabel, onLocationClick, revealVerse, revealPage, blurPage, allowVerseActions, reciterId }: Props) {
+export function VerseDisplay({ verse, state, mode, legacyLayout, detectHint, turnHint, sessionActive, autoDetect, locationLabel, onLocationClick, revealVerse, revealPage, blurPage, allowVerseActions, mobileChromeVisible, reciterId }: Props) {
   const words = useMemo(() => {
     if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
@@ -32,6 +34,7 @@ export function VerseDisplay({ verse, state, mode, detectHint, turnHint, session
 
   const currentWord = verse?.word_index ?? -1;
   const appReciting = state === "app_reciting";
+  const compactLayout = mode === "quiz" || legacyLayout;
 
   const stateColors: Record<string, string> = {
     idle: "text-stone-400",
@@ -93,8 +96,8 @@ export function VerseDisplay({ verse, state, mode, detectHint, turnHint, session
   });
 
   return (
-    <div className={`flex w-full flex-col items-center ${mode === "quiz" ? "gap-3 px-0 py-4 sm:gap-4 sm:px-4 sm:py-6" : "gap-2 px-0 py-1 sm:px-1 sm:py-2"}`}>
-      {mode === "quiz" && locationLabel && (
+    <div className={`flex w-full flex-col items-center ${compactLayout ? "gap-3 px-0 py-4 sm:gap-4 sm:px-4 sm:py-6" : "gap-2 px-0 py-1 sm:px-1 sm:py-2"}`}>
+      {compactLayout && locationLabel && (
         <div className="text-center">
           {onLocationClick ? (
             <SurahNavigatorTrigger label={locationLabel} onOpen={onLocationClick} />
@@ -104,13 +107,13 @@ export function VerseDisplay({ verse, state, mode, detectHint, turnHint, session
         </div>
       )}
 
-      {mode === "quiz" && turnHint && (
+      {compactLayout && turnHint && (
         <p className="text-xs font-semibold uppercase tracking-wide text-sky-400/90" dir={isRTL ? "rtl" : "ltr"}>
           {turnHint}
         </p>
       )}
 
-      {mode === "quiz" ? (
+      {compactLayout ? (
         <>
           <div
             className="w-full max-w-3xl break-words whitespace-normal text-right text-2xl leading-loose sm:text-3xl md:text-4xl"
@@ -149,6 +152,7 @@ export function VerseDisplay({ verse, state, mode, detectHint, turnHint, session
           revealPage={revealPage}
           blurPage={blurPage}
           allowVerseActions={allowVerseActions}
+          mobileChromeVisible={mobileChromeVisible}
           reciterId={reciterId}
           onLocationClick={onLocationClick}
         />
@@ -188,7 +192,7 @@ export function VerseDisplay({ verse, state, mode, detectHint, turnHint, session
         </span>
       )}
 
-      {mode !== "quiz" && sessionActive && verse && (
+      {!compactLayout && sessionActive && verse && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[5.25rem] z-30 flex justify-center px-4 sm:bottom-24">
           <div
             className="inline-flex items-center gap-2 rounded-full border border-stone-700 bg-stone-900/95 px-4 py-2 text-sm font-semibold shadow-xl backdrop-blur-md"
@@ -202,7 +206,7 @@ export function VerseDisplay({ verse, state, mode, detectHint, turnHint, session
         </div>
       )}
 
-      {mode === "quiz" && (
+      {compactLayout && (
         <div className="flex items-center gap-4 text-sm">
           <span className={stateColors[state] ?? "text-stone-500"} dir={isRTL ? "rtl" : "ltr"}>
             {stateLabel}

@@ -13,6 +13,7 @@ interface Props {
   revealPage?: boolean;
   blurPage?: boolean;
   allowVerseActions?: boolean;
+  mobileChromeVisible?: boolean;
   reciterId: QuranReciterId;
   onLocationClick?: () => void;
 }
@@ -218,7 +219,7 @@ function alignTrackerWords(trackerWords: string[], qcfWords: MushafWord[], chapt
   return ranges;
 }
 
-export function MushafPage({ verse, state, revealVerse, revealPage, blurPage, allowVerseActions, reciterId, onLocationClick }: Props) {
+export function MushafPage({ verse, state, revealVerse, revealPage, blurPage, allowVerseActions, mobileChromeVisible = true, reciterId, onLocationClick }: Props) {
   const [page, setPage] = useState<MushafPageData | null>(null);
   const [fontName, setFontName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -775,7 +776,7 @@ export function MushafPage({ verse, state, revealVerse, revealPage, blurPage, al
     </div>
 
     {selectionMode && allowVerseActions && createPortal(
-      <div className="fixed inset-x-0 bottom-20 z-[70] flex justify-center px-3 sm:bottom-24">
+      <div className={`mobile-reading-selection fixed inset-x-0 bottom-20 z-[70] flex justify-center px-3 sm:bottom-24${mobileChromeVisible ? "" : " mobile-chrome-hidden"}`}>
         <div className="flex w-full max-w-md items-center gap-2 rounded-2xl border border-stone-700 bg-stone-900/95 p-2 shadow-2xl shadow-black/30 backdrop-blur-md">
           <button
             type="button"

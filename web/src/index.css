@@ -383,7 +383,8 @@ body {
 }
 
 .mobile-reading-header,
-.mobile-reading-controls {
+.mobile-reading-controls,
+.mobile-reading-selection {
   transition: opacity 220ms ease, transform 220ms ease;
 }
 
@@ -405,7 +406,7 @@ body {
   background: #000;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   body.mushaf-mobile-active {
     overflow: hidden;
   }
@@ -416,7 +417,8 @@ body {
     transform: translateY(-100%);
   }
 
-  .mobile-reading-controls.mobile-chrome-hidden {
+  .mobile-reading-controls.mobile-chrome-hidden,
+  .mobile-reading-selection.mobile-chrome-hidden {
     pointer-events: none;
     opacity: 0;
     transform: translateY(120%);
@@ -448,12 +450,12 @@ body {
   }
 
   .qcf-page {
-    padding: calc(4.25rem + env(safe-area-inset-top, 0px)) 1% calc(6rem + env(safe-area-inset-bottom, 0px));
+    padding: calc(2.25rem + env(safe-area-inset-top, 0px)) 1% calc(3rem + env(safe-area-inset-bottom, 0px));
     box-shadow: inset 0 0 0 1px rgb(123 88 43 / 0.28);
   }
 
   .qcf-line {
-    font-size: 5.0cqw;
+    font-size: min(5cqw, 3.8dvh);
   }
 
   .qcf-word {
@@ -461,22 +463,36 @@ body {
   }
 
   .qcf-page-meta {
-    font-size: 3.65cqw;
+    font-size: min(3.65cqw, 2.5dvh);
   }
 
   .qcf-surah-line {
-    font-size: 4.0cqw;
+    font-size: min(4cqw, 3.0dvh);
   }
 
   .qcf-bismillah-line {
-    font-size: 4.4cqw;
+    font-size: min(4.4cqw, 2.9dvh);
   }
 
   .qcf-page-number {
-    font-size: 4.00cqw;
+    font-size: min(4cqw, 2.3dvh);
   }
 
   .mushaf-page-button {
     display: none;
+  }
+}
+
+@media (min-width: 490px) and (max-width: 900px) {
+  .qcf-page {
+    padding: calc(1.5rem + env(safe-area-inset-top, 0px)) 1% calc(2rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .qcf-line {
+    font-size: min(5cqw, 3.8dvh);
+  }
+
+  .qcf-surah-line {
+    font-size: min(4cqw, 3dvh);
   }
 }

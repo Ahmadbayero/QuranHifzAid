@@ -41,6 +41,7 @@ const SILENT_WAV =
 
 
 export default function App() {
+  const verseByVerseView = window.location.pathname.replace(/\/+$/, "") === "/verse-by-verse";
   const { user, loading } = useAuth();
   const [verse, setVerse] = useState<VersePayload | null>(null);
   const [issueVerse, setIssueVerse] = useState<VersePayload | null>(null);
@@ -108,9 +109,9 @@ export default function App() {
   const revealMobileChrome = useCallback(() => {
     setMobileChromeVisible(true);
     window.clearTimeout(mobileChromeTimerRef.current);
-    if (modeRef.current === "quiz" || !window.matchMedia("(max-width: 700px)").matches) return;
+    if (verseByVerseView || modeRef.current === "quiz" || !window.matchMedia("(max-width: 900px)").matches) return;
     mobileChromeTimerRef.current = window.setTimeout(() => setMobileChromeVisible(false), 5000);
-  }, []);
+  }, [verseByVerseView]);
 
   useEffect(() => {
     revealMobileChrome();
@@ -684,7 +685,8 @@ export default function App() {
 
   const hasQuota = entitlement ? entitlement.total_remaining > 0 : false;
   const sessionLive = recording || sessionChecksEnabled;
-  const mobileChromeHidden = mode !== "quiz" && !mobileChromeVisible;
+  const compactVerseLayout = mode === "quiz" || verseByVerseView;
+  const mobileChromeHidden = !compactVerseLayout && !mobileChromeVisible;
   const displayVerse = issueVerse ?? verse ?? (state === "idle" ? previewVerse : null);
   const locationLabel = displayVerse
     ? `${displayVerse.surah_name} — ${displayVerse.surah}:${displayVerse.ayah}`
@@ -693,7 +695,7 @@ export default function App() {
   return (
     <div
       className="relative min-h-screen bg-cream flex flex-col"
-      onPointerDown={mode === "quiz" ? undefined : revealMobileChrome}
+      onPointerDown={compactVerseLayout ? undefined : revealMobileChrome}
     >
       <StatusToasts
         connectionStatus={status}
@@ -773,11 +775,12 @@ export default function App() {
         />
       )}
 
-      <main className={`flex-1 w-full max-w-5xl mx-auto flex flex-col items-center px-4 ${mode === "quiz" ? "justify-center pb-28 sm:pb-32" : "justify-start pb-16"}`}>
+      <main className={`flex-1 w-full max-w-5xl mx-auto flex flex-col items-center px-4 ${compactVerseLayout ? "justify-center pb-28 sm:pb-32" : "justify-start pb-16"}`}>
         <VerseDisplay
           verse={displayVerse}
           state={state}
           mode={mode}
+          legacyLayout={verseByVerseView}
           detectHint={detectHint}
           turnHint={turnHint}
           sessionActive={state !== "idle"}
@@ -788,6 +791,7 @@ export default function App() {
           revealPage={!pageBlurred && !sessionLive}
           blurPage={pageBlurred && !sessionLive}
           allowVerseActions={!sessionLive}
+          mobileChromeVisible={mobileChromeVisible}
           reciterId={reciterId}
         />
 
