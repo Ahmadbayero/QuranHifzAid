@@ -56,6 +56,8 @@ class StreamingConfig:
 
 
 class AudioWindowBuffer:
+    FINAL_AUDIO_PADDING_SECONDS = 0.12
+
     def __init__(self, config: StreamingConfig):
         self.config = config
         self.vad = SileroVAD(sample_rate=config.sample_rate)
@@ -111,7 +113,7 @@ class AudioWindowBuffer:
             if self._speech_samples < min_final_speech:
                 self.reset()
                 return None
-            job = AudioJob(epoch, self._window(), True, time.monotonic())
+            job = AudioJob(epoch, self._window(trim_silence=True), True, time.monotonic())
             self.reset()
             return job
         if self._speech_active and self._speech_samples >= min_partial_speech and self._samples_since_job >= stride:
@@ -124,16 +126,22 @@ class AudioWindowBuffer:
             # reciters who never pause.
         return None
 
-    def _window(self) -> np.ndarray:
+    def _window(self, trim_silence: bool = False) -> np.ndarray:
+        samples = self._samples
+        if trim_silence and self._silence_samples:
+            padding = int(self.FINAL_AUDIO_PADDING_SECONDS * self.config.sample_rate)
+            trim = max(0, self._silence_samples - padding)
+            if trim:
+                samples = samples[:-trim]
         window = int(self.config.window_seconds * self.config.sample_rate)
-        return self._samples[-window:].copy()
+        return samples[-window:].copy()
 
     def flush(self, epoch: int) -> AudioJob | None:
         min_speech = int(self.config.min_speech_seconds_tracking * self.config.sample_rate)
         if self._speech_samples < min_speech or len(self._samples) == 0:
             self.reset()
             return None
-        job = AudioJob(epoch, self._window(), True, time.monotonic())
+        job = AudioJob(epoch, self._window(trim_silence=True), True, time.monotonic())
         self.reset()
         return job
 
@@ -378,8 +386,9 @@ class InferenceSession:
                 return self._jump_blocked_events()
             self._remember_position(new_pos)
         has_correction = any(event.type == MessageType.CORRECTION for event in events)
+        has_suspicion = any(event.type == MessageType.SUSPECTED_MISTAKE for event in events)
         if final and not any(event.type == MessageType.POSITION for event in events):
-            if has_correction:
+            if has_correction or has_suspicion:
                 # Mistake was flagged — only override with redetect if the
                 # fresh tracker is confident enough (real jump, not nonsense).
                 redetected, handled = self._attempt_redetect_from_final(

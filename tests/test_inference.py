@@ -1,10 +1,12 @@
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from asr import _transcript_text
 from inference import AudioWindowBuffer, InferenceSession, StreamingConfig
 from protocol import MessageType, SessionState
 from quran_index import QuranIndex
@@ -104,6 +106,10 @@ def test_recitation_during_correction_reanchors_on_end():
     _lock_at_rahman(session)
     pos_before = session.tracker.pos
 
+    suspected = session.accept_hypothesis(1, "قل قل", final=True)
+    assert session.state == SessionState.LOCKED
+    assert any(event.type == MessageType.SUSPECTED_MISTAKE for event in suspected)
+
     mistake = session.accept_hypothesis(1, "قل قل", final=True)
     assert session.state == SessionState.CORRECTING
     assert any(event.type == MessageType.CORRECTION for event in mistake)
@@ -124,6 +130,8 @@ def test_recitation_during_correction_reanchors_on_end():
 
 
 def _trigger_correction(session: InferenceSession) -> int:
+    suspected = session.accept_hypothesis(1, "قل قل", final=True)
+    assert any(event.type == MessageType.SUSPECTED_MISTAKE for event in suspected)
     events = session.accept_hypothesis(1, "قل قل", final=True)
     assert session.state == SessionState.CORRECTING
     assert any(event.type == MessageType.CORRECTION for event in events)
@@ -253,6 +261,49 @@ class _FakeVAD:
 
 def _pcm16(seconds: float) -> bytes:
     return np.zeros(int(16000 * seconds), dtype="<i2").tobytes()
+
+
+def _asr_segment(words: list[tuple[str, float | None]]):
+    return SimpleNamespace(
+        text=" ".join(word for word, _ in words),
+        words=[SimpleNamespace(word=word, probability=probability) for word, probability in words],
+    )
+
+
+def test_live_asr_removes_only_low_confidence_tail_words():
+    segment = _asr_segment([
+        ("الحمد", 0.95),
+        ("لله", 0.91),
+        ("رب", 0.12),
+        ("العالمين", 0.08),
+    ])
+    assert _transcript_text([segment]) == "الحمد لله"
+
+
+def test_live_asr_preserves_short_and_middle_low_confidence_words():
+    short = _asr_segment([("قل", 0.92), ("احد", 0.08)])
+    middle = _asr_segment([("الحمد", 0.95), ("لله", 0.08), ("العالمين", 0.9)])
+    unknown = _asr_segment([("الحمد", 0.95), ("لله", 0.91), ("العالمين", None)])
+    assert _transcript_text([short]) == "قل احد"
+    assert _transcript_text([middle]) == "الحمد لله العالمين"
+    assert _transcript_text([unknown]) == "الحمد لله العالمين"
+
+
+def test_final_audio_job_trims_vad_closing_silence():
+    buffer = AudioWindowBuffer(StreamingConfig())
+    vad = _FakeVAD(0.9)
+    buffer.vad = vad
+    buffer.push_pcm16(_pcm16(0.32), 1, locked=True)
+    buffer.push_pcm16(_pcm16(0.32), 1, locked=True)
+
+    vad.prob = 0.0
+    buffer.push_pcm16(_pcm16(0.32), 1, locked=True)
+    buffer.push_pcm16(_pcm16(0.32), 1, locked=True)
+    job = buffer.push_pcm16(_pcm16(0.32), 1, locked=True)
+
+    assert job is not None and job.final
+    expected_samples = int((0.64 + buffer.FINAL_AUDIO_PADDING_SECONDS) * 16000)
+    assert len(job.audio) == expected_samples
 
 
 def test_pre_lock_defers_detection_until_utterance_end():

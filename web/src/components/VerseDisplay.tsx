@@ -1,5 +1,5 @@
 import { useMemo, type CSSProperties } from "react";
-import { Mic } from "lucide-react";
+import { Loader2, Mic } from "lucide-react";
 import type { SessionMode, VersePayload } from "../types";
 import { t, isRTL } from "../lib/i18n";
 import { SurahNavigatorTrigger } from "./SurahNavigator";
@@ -17,6 +17,7 @@ interface Props {
   autoDetect?: boolean;
   locationLabel?: string | null;
   onLocationClick?: () => void;
+  onPageChange?: (pageNumber: number, surah: number, ayah: number) => void;
   /** Teacher mode (default): show the whole verse while the user recites. */
   revealVerse?: boolean;
   revealPage?: boolean;
@@ -26,7 +27,7 @@ interface Props {
   reciterId: QuranReciterId;
 }
 
-export function VerseDisplay({ verse, state, mode, legacyLayout, detectHint, turnHint, sessionActive, autoDetect, locationLabel, onLocationClick, revealVerse, revealPage, blurPage, allowVerseActions, mobileChromeVisible, reciterId }: Props) {
+export function VerseDisplay({ verse, state, mode, legacyLayout, detectHint, turnHint, sessionActive, autoDetect, locationLabel, onLocationClick, onPageChange, revealVerse, revealPage, blurPage, allowVerseActions, mobileChromeVisible, reciterId }: Props) {
   const words = useMemo(() => {
     if (!verse || typeof verse.text !== "string") return [];
     return verse.text.split(/\s+/).filter(Boolean);
@@ -155,6 +156,7 @@ export function VerseDisplay({ verse, state, mode, legacyLayout, detectHint, tur
           mobileChromeVisible={mobileChromeVisible}
           reciterId={reciterId}
           onLocationClick={onLocationClick}
+          onPageChange={onPageChange}
         />
       ) : autoDetect ? (
         <div className="flex min-h-[calc(100dvh-9rem)] w-full items-center justify-center px-4 pb-20" dir={isRTL ? "rtl" : "ltr"}>
@@ -187,9 +189,10 @@ export function VerseDisplay({ verse, state, mode, legacyLayout, detectHint, tur
           </div>
         </div>
       ) : (
-        <span className="block py-20 text-center text-xl text-stone-400" dir={isRTL ? "rtl" : "ltr"}>
-          {t(["verse", "startRecitingHint"])}
-        </span>
+        <div className="flex min-h-[calc(100dvh-9rem)] items-center justify-center gap-2 text-base text-stone-400" dir={isRTL ? "rtl" : "ltr"}>
+          <Loader2 size={20} className="animate-spin text-emerald-500" />
+          <span>{t(["verse", "loadingPage"])}</span>
+        </div>
       )}
 
       {!compactLayout && sessionActive && verse && (

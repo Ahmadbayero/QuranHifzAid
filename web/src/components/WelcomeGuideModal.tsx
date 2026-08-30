@@ -28,8 +28,8 @@ export function WelcomeGuideModal({ onClose }: Props) {
           <div className="flex items-center gap-3">
             <AppLogo size={40} />
             <div>
-              <h2 className="text-base font-semibold text-stone-100">{t(["guide", "title"])}</h2>
-              <p className="text-xs text-stone-400 mt-0.5">{t(["guide", "intro"])}</p>
+              <h2 className="text-lg font-semibold text-stone-100">{t(["guide", "title"])}</h2>
+              <p className="text-sm text-stone-400 mt-0.5">{t(["guide", "intro"])}</p>
             </div>
           </div>
           <button
@@ -43,7 +43,7 @@ export function WelcomeGuideModal({ onClose }: Props) {
 
         {/* Recap */}
         <div className="pt-4">
-          <p className="text-xs font-semibold text-stone-500 uppercase tracking-wide mb-3">
+          <p className="text-sm font-semibold text-stone-500 uppercase tracking-wide mb-3">
             {t(["guide", "recapTitle"])}
           </p>
           <div className="space-y-2.5">
@@ -52,8 +52,8 @@ export function WelcomeGuideModal({ onClose }: Props) {
                 <BookOpenText size={17} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-stone-100">{t(["guide", "recap1Title"])}</p>
-                <p className="text-xs text-stone-400 mt-1 leading-5">{t(["guide", "recap1Desc"])}</p>
+                <p className="text-base font-semibold text-stone-100">{t(["guide", "recap1Title"])}</p>
+                <p className="text-sm text-stone-400 mt-1 leading-5">{t(["guide", "recap1Desc"])}</p>
               </div>
             </div>
             <div className="flex items-start gap-3 rounded-2xl bg-stone-800/60 px-4 py-3">
@@ -61,8 +61,8 @@ export function WelcomeGuideModal({ onClose }: Props) {
                 <Users size={17} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-stone-100">{t(["guide", "recap2Title"])}</p>
-                <p className="text-xs text-stone-400 mt-1 leading-5">{t(["guide", "recap2Desc"])}</p>
+                <p className="text-base font-semibold text-stone-100">{t(["guide", "recap2Title"])}</p>
+                <p className="text-sm text-stone-400 mt-1 leading-5">{t(["guide", "recap2Desc"])}</p>
               </div>
             </div>
             <div className="flex items-start gap-3 rounded-2xl bg-stone-800/60 px-4 py-3">
@@ -70,8 +70,8 @@ export function WelcomeGuideModal({ onClose }: Props) {
                 <HelpCircle size={17} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-stone-100">{t(["guide", "recap3Title"])}</p>
-                <p className="text-xs text-stone-400 mt-1 leading-5">{t(["guide", "recap3Desc"])}</p>
+                <p className="text-base font-semibold text-stone-100">{t(["guide", "recap3Title"])}</p>
+                <p className="text-sm text-stone-400 mt-1 leading-5">{t(["guide", "recap3Desc"])}</p>
               </div>
             </div>
             <div className="flex items-start gap-3 rounded-2xl bg-stone-800/60 px-4 py-3">
@@ -79,8 +79,8 @@ export function WelcomeGuideModal({ onClose }: Props) {
                 <GraduationCap size={17} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-stone-100">{t(["guide", "recap4Title"])}</p>
-                <p className="text-xs text-stone-400 mt-1 leading-5">{t(["guide", "recap4Desc"])}</p>
+                <p className="text-base font-semibold text-stone-100">{t(["guide", "recap4Title"])}</p>
+                <p className="text-sm text-stone-400 mt-1 leading-5">{t(["guide", "recap4Desc"])}</p>
               </div>
             </div>
           </div>
@@ -88,7 +88,7 @@ export function WelcomeGuideModal({ onClose }: Props) {
 
         {/* Tips */}
         <div className="pt-4 mt-4 border-t border-stone-700">
-          <p className="text-xs font-semibold text-amber-400/80 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+          <p className="text-sm font-semibold text-amber-400/80 uppercase tracking-wide mb-3 flex items-center gap-1.5">
             <Sparkles size={13} />
             {t(["guide", "tipsTitle"])}
           </p>
@@ -98,8 +98,8 @@ export function WelcomeGuideModal({ onClose }: Props) {
                 <Lock size={17} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-stone-100">{t(["guide", "tip1Title"])}</p>
-                <p className="text-xs text-stone-400 mt-1 leading-5">
+                <p className="text-base font-semibold text-stone-100">{t(["guide", "tip1Title"])}</p>
+                <p className="text-sm text-stone-400 mt-1 leading-5">
                   {t(["guide", "tip1Desc"], { tracking: trackingLabel })}
                 </p>
               </div>
@@ -109,8 +109,8 @@ export function WelcomeGuideModal({ onClose }: Props) {
                 <RefreshCw size={17} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-stone-100">{t(["guide", "tip2Title"])}</p>
-                <p className="text-xs text-stone-400 mt-1 leading-5">{t(["guide", "tip2Desc"])}</p>
+                <p className="text-base font-semibold text-stone-100">{t(["guide", "tip2Title"])}</p>
+                <p className="text-sm text-stone-400 mt-1 leading-5">{t(["guide", "tip2Desc"])}</p>
               </div>
             </div>
           </div>

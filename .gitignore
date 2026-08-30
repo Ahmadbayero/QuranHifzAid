@@ -8,6 +8,7 @@ __pycache__/
 # Large data dirs (not needed in repo)
 000_images/
 000_versebyverse/
+000_versebyverse (1)/
 000_versebyverse_shuraym/
 recitations/
 Youtube/

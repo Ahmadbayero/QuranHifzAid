@@ -16,6 +16,7 @@ interface Props {
   mobileChromeVisible?: boolean;
   reciterId: QuranReciterId;
   onLocationClick?: () => void;
+  onPageChange?: (pageNumber: number, surah: number, ayah: number) => void;
 }
 
 interface LineWord {
@@ -219,7 +220,7 @@ function alignTrackerWords(trackerWords: string[], qcfWords: MushafWord[], chapt
   return ranges;
 }
 
-export function MushafPage({ verse, state, revealVerse, revealPage, blurPage, allowVerseActions, mobileChromeVisible = true, reciterId, onLocationClick }: Props) {
+export function MushafPage({ verse, state, revealVerse, revealPage, blurPage, allowVerseActions, mobileChromeVisible = true, reciterId, onLocationClick, onPageChange }: Props) {
   const [page, setPage] = useState<MushafPageData | null>(null);
   const [fontName, setFontName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -440,6 +441,12 @@ export function MushafPage({ verse, state, revealVerse, revealPage, blurPage, al
     }
     void showPage(getMushafPageForVerse(verse.surah, verse.ayah));
   }, [showPage, trackedVerseKey, verse.surah, verse.ayah]);
+
+  useEffect(() => {
+    if (!page) return;
+    const firstVerse = page.verses[0];
+    if (firstVerse) onPageChange?.(page.page_number, firstVerse.chapter_id, firstVerse.verse_number);
+  }, [onPageChange, page]);
 
   useEffect(() => {
     if (!page) return;

@@ -393,11 +393,13 @@ body {
   background: #fafaf9;
 }
 
-:root:not([data-theme="dark"]) .session-mode-active {
+:root:not([data-theme="dark"]) .session-mode-active,
+:root:not([data-theme="dark"]) .picker-item-active {
   color: #065f46;
 }
 
-[data-theme="dark"] .session-mode-active {
+[data-theme="dark"] .session-mode-active,
+[data-theme="dark"] .picker-item-active {
   color: #84e8bf;
 }
 

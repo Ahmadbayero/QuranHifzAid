@@ -9,6 +9,27 @@ from normalize import words as norm_words
 
 SAMPLE_RATE = 16000
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
+TAIL_WORD_PROBABILITY = 0.35
+MIN_FILTERED_TRANSCRIPT_WORDS = 2
+
+
+def _transcript_text(segments) -> str:
+    segment_list = list(segments)
+    timed_words = [
+        word
+        for segment in segment_list
+        for word in (segment.words or [])
+        if word.word.strip()
+    ]
+    if not timed_words:
+        return " ".join(segment.text for segment in segment_list).strip()
+    while (
+        len(timed_words) > MIN_FILTERED_TRANSCRIPT_WORDS
+        and getattr(timed_words[-1], "probability", None) is not None
+        and timed_words[-1].probability < TAIL_WORD_PROBABILITY
+    ):
+        timed_words.pop()
+    return " ".join(word.word.strip() for word in timed_words).strip()
 
 
 def _resolve_model(model_size: str) -> str:
@@ -36,8 +57,10 @@ class ASR:
             beam_size=1,
             vad_filter=False,
             condition_on_previous_text=False,
+            word_timestamps=True,
+            hallucination_silence_threshold=0.5,
         )
-        return " ".join(s.text for s in segments).strip()
+        return _transcript_text(segments)
 
     def transcribe_words(self, audio: np.ndarray) -> list[str]:
         """Transcribe and return normalized word list."""

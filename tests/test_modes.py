@@ -273,6 +273,8 @@ def test_teacher_mistake_replays_ayah_instead_of_word_correction(index):
     # position (MISTAKE_CONFIRM) — one wrong word only raises a suspicion.
     wrong = _verse_words(index, 112, 1).replace("احد", "زيد بكر", 1)
     events = session.accept_hypothesis(1, wrong, final=True)
+    assert any(e.type == MessageType.SUSPECTED_MISTAKE for e in events)
+    events = session.accept_hypothesis(1, "زيد بكر", final=True)
     replay = next((e for e in events if e.type == MessageType.APP_RECITATION), None)
     assert replay is not None
     assert replay.payload["surah"] == 112 and replay.payload["ayah"] == 1

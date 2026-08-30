@@ -87,6 +87,15 @@ const en = {
       description: "The app recites an ayah — repeat it exactly, and it moves on only when you get it right.",
     },
   },
+  navigation: {
+    label: "Mushaf navigation",
+    mushaf: "Mushaf",
+    modes: "Modes",
+    chooseMode: "Choose a mode",
+    chooseModeHint: "Reading is always available. Pick a mode only when you want a guided session.",
+    closeModes: "Close mode chooser",
+    modeGuide: "How the modes work",
+  },
   readingSettings: {
     open: "Reading settings",
     close: "Close reading settings",
@@ -130,6 +139,7 @@ const en = {
   },
   navigator: {
     title: "Choose a surah",
+    back: "Back to Surahs",
     openHint: "Jump to a different surah",
     searchPlaceholder: "Search by name or number...",
     empty: "No surah matches your search.",
@@ -137,7 +147,7 @@ const en = {
     juzSearchPlaceholder: "Search by number...",
     juzEmpty: "No juz matches your search.",
     ayahTitle: "Choose an ayah",
-    ayahSearchPlaceholder: "Search by number...",
+    ayahSearchPlaceholder: "Search by Arabic text or number...",
     ayahEmpty: "No ayah matches your search.",
   },
   turns: {
@@ -371,6 +381,15 @@ const ar: typeof en = {
       description: "يتلو التطبيق آية — كرّرها تماماً كما سمعتها، ولا ينتقل للآية التالية إلا عند إتقانها.",
     },
   },
+  navigation: {
+    label: "التنقل في المصحف",
+    mushaf: "المصحف",
+    modes: "الأنماط",
+    chooseMode: "اختر نمطاً",
+    chooseModeHint: "القراءة متاحة دائماً. اختر نمطاً فقط عندما تريد جلسة موجهة.",
+    closeModes: "إغلاق قائمة الأنماط",
+    modeGuide: "كيف تعمل الأنماط؟",
+  },
   readingSettings: {
     open: "إعدادات القراءة",
     close: "إغلاق إعدادات القراءة",
@@ -414,6 +433,7 @@ const ar: typeof en = {
   },
   navigator: {
     title: "اختر سورة",
+    back: "العودة إلى السور",
     openHint: "انتقل إلى سورة أخرى",
     searchPlaceholder: "ابحث بالاسم أو الرقم...",
     empty: "لا توجد سورة مطابقة لبحثك.",
@@ -421,7 +441,7 @@ const ar: typeof en = {
     juzSearchPlaceholder: "ابحث بالرقم...",
     juzEmpty: "لا يوجد جزء مطابق لبحثك.",
     ayahTitle: "اختر آية",
-    ayahSearchPlaceholder: "ابحث بالرقم...",
+    ayahSearchPlaceholder: "ابحث بنص الآية أو الرقم...",
     ayahEmpty: "لا توجد آية مطابقة لبحثك.",
   },
   turns: {

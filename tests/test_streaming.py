@@ -50,6 +50,11 @@ def test_mismatch_does_not_enter_correction_or_block_asr():
         words.extend(verse["norm"].split())
     session.accept_hypothesis(2, " ".join(words), final=True)
     events = session.accept_hypothesis(2, "قطار سياره", final=True)
+    assert any(event.type == MessageType.SUSPECTED_MISTAKE for event in events)
+    assert not any(event.type == MessageType.CORRECTION for event in events)
+    assert session.state == SessionState.LOCKED
+
+    events = session.accept_hypothesis(2, "قطار سياره", final=True)
     assert any(event.type == MessageType.CONFIRMED_MISTAKE for event in events)
     correction = next(event for event in events if event.type == MessageType.CORRECTION)
     assert correction.payload["audio_url"]
@@ -110,7 +115,10 @@ def test_skip_across_ayah_triggers_correction():
     verse4 = next(v for v in index.verses if v["surah"] == 96 and v["ayah"] == 4)
     jump_word = verse4["norm"].split()[0]
     events = session.accept_hypothesis(5, f"{jump_word} علم بالقلم", final=True)
+    assert any(e.type == MessageType.SUSPECTED_MISTAKE for e in events)
+    assert not any(e.type == MessageType.CORRECTION for e in events)
 
+    events = session.accept_hypothesis(5, "علم بالقلم", final=True)
     assert any(e.type == MessageType.CONFIRMED_MISTAKE for e in events)
     correction = next(e for e in events if e.type == MessageType.CORRECTION)
     assert correction.payload["audio_url"]
@@ -175,6 +183,8 @@ def test_correction_ended_discards_stale_audio():
         words.extend(verse["norm"].split())
     session.accept_hypothesis(2, " ".join(words), final=True)
     events = session.accept_hypothesis(2, "قطار سياره", final=True)
+    assert any(event.type == MessageType.SUSPECTED_MISTAKE for event in events)
+    session.accept_hypothesis(2, "قطار سياره", final=True)
     assert session.state == SessionState.CORRECTING
 
     # Audio during CORRECTING state should be ignored

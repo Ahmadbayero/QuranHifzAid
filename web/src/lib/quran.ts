@@ -54,11 +54,13 @@ export function warmQuranData(): void {
 // so "الرحمن" matches "ٱلرَّحْمَٰنِ" and vice versa.
 export function normalizeArabicSearch(value: string): string {
   return value
-    .replace(/[ً-ٰٟـ﻿]/g, "")
+    .replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06edـ﻿]/g, "")
     .replace(/[أإآٱ]/g, "ا")
     .replace(/ى/g, "ي")
     .replace(/ة/g, "ه")
-    .replace(/سُورَةُ/g, "")
+    .replace(/سوره\s*/g, "")
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();

@@ -43,6 +43,16 @@ class _TentativeCandidate:
     score: float = 0.0
 
 
+@dataclass
+class _PendingSkip:
+    start: int
+    target: int
+    next_pos: int
+    first_batch: int
+    skipped: list[str]
+    heard: list[str]
+
+
 class Tracker:
     """Consumes recognized words; emits events (lock-on, mistakes, etc.)."""
 
@@ -80,6 +90,9 @@ class Tracker:
         self.confidence = 0.0
         self._detect_buf: list[str] = []
         self._pending_bad: list[str] = []
+        self._pending_bad_batch: int | None = None
+        self._pending_skip: _PendingSkip | None = None
+        self._feed_batch = 0
         self._unmatched_streak = 0
         self._last_correction_pos = -1
         self._skip_rewind_pos = -1
@@ -97,9 +110,10 @@ class Tracker:
     # ---------------------------------------------------------------- public
     def feed_words(self, words: list[str]) -> list[Event]:
         events: list[Event] = []
+        self._feed_batch += 1
         for w in words:
             if self.locked:
-                word_events = self._track_tentative(w) if self._tentative else self._track(w)
+                word_events = self._track_tentative(w) if self._tentative else self._track(w, self._feed_batch)
                 events.extend(word_events)
                 if any(e.type in (EventType.SKIP, EventType.MISTAKE) for e in word_events):
                     break
@@ -158,7 +172,8 @@ class Tracker:
         self.pos = -1
         self.confidence = 0.0
         self._detect_buf.clear()
-        self._pending_bad.clear()
+        self._clear_pending_discrepancy()
+        self._feed_batch = 0
         self._unmatched_streak = 0
         self._last_correction_pos = -1
         self._skip_rewind_pos = -1
@@ -172,7 +187,7 @@ class Tracker:
         self._last_detect_found_candidate = False
 
     def correction_completed(self) -> None:
-        self._pending_bad.clear()
+        self._clear_pending_discrepancy()
         self._unmatched_streak = 0
         self._repeat_passes = 0
         self._in_repetition = False
@@ -186,7 +201,7 @@ class Tracker:
         self.pos = pos
         self.confidence = confidence
         self._detect_buf.clear()
-        self._pending_bad.clear()
+        self._clear_pending_discrepancy()
         self._unmatched_streak = 0
         self._tentative = None
         self._pending_lock = None
@@ -235,7 +250,7 @@ class Tracker:
         self.pos = best_at + n
         self.confidence = best_score
         self._detect_buf.clear()
-        self._pending_bad.clear()
+        self._clear_pending_discrepancy()
         self._unmatched_streak = 0
         self._tentative = None
         self._pending_lock = None
@@ -561,14 +576,19 @@ class Tracker:
         )
 
     # ---------------------------------------------------------------- track
-    def _track(self, word: str) -> list[Event]:
+    def _clear_pending_discrepancy(self) -> None:
+        self._pending_bad.clear()
+        self._pending_bad_batch = None
+        self._pending_skip = None
+
+    def _track(self, word: str, batch: int) -> list[Event]:
         events: list[Event] = []
         if self.pos >= len(self.index):
             return events
         expected = self.index.word_at(self.pos)
 
         if word_similar(word, expected):
-            self._pending_bad.clear()
+            self._clear_pending_discrepancy()
             self._unmatched_streak = 0
             self._last_correction_pos = -1
             if self._in_repetition:
@@ -592,10 +612,44 @@ class Tracker:
             events.append(Event(EventType.ADVANCED, self.pos, confidence=self.confidence))
             return events
 
+        pending_skip = self._pending_skip
+        if pending_skip is not None:
+            repeated_candidate = batch != pending_skip.first_batch and word_similar(
+                word, self.index.word_at(pending_skip.target)
+            )
+            continued_candidate = pending_skip.next_pos < len(self.index) and word_similar(
+                word, self.index.word_at(pending_skip.next_pos)
+            )
+            if repeated_candidate or continued_candidate:
+                if continued_candidate:
+                    pending_skip.heard.append(word)
+                    pending_skip.next_pos += 1
+                if batch != pending_skip.first_batch:
+                    self._skip_rewind_pos = pending_skip.start
+                    self.pos = pending_skip.next_pos
+                    skipped = pending_skip.skipped
+                    heard = pending_skip.heard
+                    self._clear_pending_discrepancy()
+                    self._unmatched_streak = 0
+                    self.confidence = max(0.0, self.confidence - 0.03 * len(skipped))
+                    events.append(
+                        Event(
+                            EventType.SKIP,
+                            self.pos,
+                            detail=f"skipped {len(skipped)} word(s)",
+                            expected=skipped,
+                            heard=heard,
+                            confidence=self.confidence,
+                        )
+                    )
+                    return events
+                return events
+            self._pending_skip = None
+
         repeat_start = max(0, self.pos - self.REPEAT_LOOKBEHIND)
         repeated = self.index.expected_words(repeat_start, self.pos - repeat_start)
         if any(word_similar(word, prior) for prior in repeated):
-            self._pending_bad.clear()
+            self._clear_pending_discrepancy()
             self._unmatched_streak = 0
             self._in_repetition = True
             events.append(
@@ -615,16 +669,20 @@ class Tracker:
                 word, self.index.word_at(self.pos + ahead)
             ):
                 skipped = self.index.expected_words(self.pos, ahead)
-                self._skip_rewind_pos = self.pos
-                self.pos += ahead + 1
-                self._pending_bad.clear()
-                self._unmatched_streak = 0
-                self.confidence = max(0.0, self.confidence - 0.03 * ahead)
+                self._clear_pending_discrepancy()
+                self._pending_skip = _PendingSkip(
+                    start=self.pos,
+                    target=self.pos + ahead,
+                    next_pos=self.pos + ahead + 1,
+                    first_batch=batch,
+                    skipped=skipped,
+                    heard=[word],
+                )
                 events.append(
                     Event(
-                        EventType.SKIP,
+                        EventType.SUSPECTED_MISTAKE,
                         self.pos,
-                        detail=f"skipped {ahead} word(s)",
+                        detail=f"possible skip of {ahead} word(s)",
                         expected=skipped,
                         heard=[word],
                         confidence=self.confidence,
@@ -632,6 +690,8 @@ class Tracker:
                 )
                 return events
 
+        if not self._pending_bad:
+            self._pending_bad_batch = batch
         self._pending_bad.append(word)
         self._unmatched_streak += 1
         self.confidence = max(0.0, self.confidence - 0.04)
@@ -646,7 +706,12 @@ class Tracker:
                     confidence=self.confidence,
                 )
             )
-        if len(self._pending_bad) >= self.MISTAKE_CONFIRM and self._last_correction_pos != self.pos:
+        independently_confirmed = self._pending_bad_batch is not None and batch != self._pending_bad_batch
+        if (
+            len(self._pending_bad) >= self.MISTAKE_CONFIRM
+            and independently_confirmed
+            and self._last_correction_pos != self.pos
+        ):
             self._last_correction_pos = self.pos
             events.append(
                 Event(
@@ -665,7 +730,7 @@ class Tracker:
             self.confidence = 0.0
             self.pos = -1
             self._detect_buf = recent
-            self._pending_bad.clear()
+            self._clear_pending_discrepancy()
             self._unmatched_streak = 0
             events.append(Event(EventType.LOST, lost_at, detail="alignment confidence lost"))
         return events

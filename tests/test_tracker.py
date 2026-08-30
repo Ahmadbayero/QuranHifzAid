@@ -40,23 +40,66 @@ def test_clean_recitation_no_mistakes(index):
     assert not any(e.type == EventType.MISTAKE for e in events)
 
 
-def test_wrong_word_flagged(index):
+def test_wrong_word_requires_an_independent_batch(index):
     t = Tracker(index)
     w = fatiha_words(index)
     t.feed_words(w[:8])
     assert t.locked
+
     events = t.feed_words(["قطار", "سيارة"])  # two nonsense words
+    assert any(e.type == EventType.SUSPECTED_MISTAKE for e in events)
+    assert not any(e.type == EventType.MISTAKE for e in events)
+
+    events = t.feed_words(["دراجة"])
     assert any(e.type == EventType.MISTAKE for e in events)
 
 
-def test_skip_detected(index):
+def test_suspected_mistake_is_cleared_by_expected_word(index):
+    t = Tracker(index)
+    w = fatiha_words(index)
+    t.feed_words(w[:8])
+    pos = t.pos
+
+    events = t.feed_words(["قطار", "سيارة"])
+    assert any(e.type == EventType.SUSPECTED_MISTAKE for e in events)
+
+    events = t.feed_words([w[pos]])
+    assert any(e.type == EventType.ADVANCED for e in events)
+    assert not any(e.type == EventType.MISTAKE for e in events)
+
+
+def test_skip_requires_an_independent_batch(index):
     t = Tracker(index)
     w = fatiha_words(index)
     t.feed_words(w[:8])
     assert t.locked
     pos = t.pos
+
     events = t.feed_words([w[pos + 2]])  # jump 2 words ahead
-    assert any(e.type == EventType.SKIP for e in events)
+    assert any(e.type == EventType.SUSPECTED_MISTAKE for e in events)
+    assert not any(e.type == EventType.SKIP for e in events)
+    assert t.pos == pos
+
+    events = t.feed_words([w[pos + 3]])
+    skip = next(e for e in events if e.type == EventType.SKIP)
+    assert skip.flat_idx - len(skip.expected) - len(skip.heard) == pos
+
+    t.correction_completed()
+    assert t.pos == pos
+
+
+def test_suspected_skip_is_cleared_by_expected_word(index):
+    t = Tracker(index)
+    w = fatiha_words(index)
+    t.feed_words(w[:8])
+    pos = t.pos
+
+    events = t.feed_words([w[pos + 2]])
+    assert any(e.type == EventType.SUSPECTED_MISTAKE for e in events)
+
+    events = t.feed_words([w[pos]])
+    assert any(e.type == EventType.ADVANCED for e in events)
+    assert not any(e.type == EventType.SKIP for e in events)
 
 
 def test_hesitation_event(index):

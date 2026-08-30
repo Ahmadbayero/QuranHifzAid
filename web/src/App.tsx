@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AlertCircle, Loader2, Settings } from "lucide-react";
 import { useWebSocket, useAudioCapture, useInternetQuality, type ControlExtra } from "./hooks/useWebSocket";
 import { VerseDisplay } from "./components/VerseDisplay";
@@ -19,7 +19,7 @@ import { getMe, requestInferenceSession, decodeJwtExp, QURAN_RECITERS, type Enti
 import { QURAN_METADATA, fetchSurahAyahs, warmQuranData } from "./lib/quran";
 import { defaultSettings } from "./lib/session";
 import { t } from "./lib/i18n";
-import type { QuranMetadata, ServerEvent, SessionMode, SessionSettings, SurahSummary, VersePayload } from "./types";
+import type { QuranMetadata, ServerEvent, SessionMode, SessionSettings, SurahAyah, VersePayload } from "./types";
 
 // Mic capture stays open during a session, but PCM is only streamed while the
 // user is expected to be reciting — never during app playback or idle.
@@ -34,6 +34,32 @@ function resolveAudioUrl(audioUrl?: string) {
   return new URL(audioUrl, INFERENCE_API_BASE).toString();
 }
 
+function versePayloadFromAyah(ayah: SurahAyah): VersePayload {
+  return {
+    surah: ayah.surah,
+    surah_name: ayah.surah_name,
+    ayah: ayah.ayah,
+    text: ayah.text,
+    word_index: -1,
+    flat_index: ayah.start_flat_index,
+  };
+}
+
+function storedMushafLocation(userId: string) {
+  try {
+    const value = JSON.parse(localStorage.getItem(`qha_mushaf_location_${userId}`) ?? "null") as {
+      page?: number;
+      surah?: number;
+      ayah?: number;
+    } | null;
+    const surah = QURAN_METADATA.surahs.find((item) => item.number === value?.surah);
+    if (surah && value?.ayah && value.ayah >= 1 && value.ayah <= surah.ayah_count) {
+      return { page: value.page ?? 1, surah: surah.number, ayah: value.ayah };
+    }
+  } catch {}
+  return { page: 1, surah: 1, ayah: 1 };
+}
+
 // 1-frame silent WAV used to bless the shared <audio> element during a user
 // gesture so Safari allows later programmatic play() calls on it.
 const SILENT_WAV =
@@ -43,6 +69,7 @@ const SILENT_WAV =
 export default function App() {
   const verseByVerseView = window.location.pathname.replace(/\/+$/, "") === "/verse-by-verse";
   const { user, loading } = useAuth();
+  const userId = user?.id;
   const [verse, setVerse] = useState<VersePayload | null>(null);
   const [issueVerse, setIssueVerse] = useState<VersePayload | null>(null);
   const [state, setState] = useState("idle");
@@ -62,7 +89,8 @@ export default function App() {
   const [authMode, setAuthMode] = useState<AuthMode>("signin");
 
   const [mode, setMode] = useState<SessionMode>("normal");
-  const [pageBlurred, setPageBlurred] = useState(true);
+  const [selectedMode, setSelectedMode] = useState<SessionMode | null>(null);
+  const [pageBlurred, setPageBlurred] = useState(false);
   const [reciterId, setReciterId] = useState<QuranReciterId>(() => {
     const stored = Number(localStorage.getItem("qha_reciter_id"));
     return QURAN_RECITERS.some((reciter) => reciter.id === stored) ? stored as QuranReciterId : 10;
@@ -80,6 +108,7 @@ export default function App() {
   // Static bundled metadata — always available synchronously (no API wait).
   const metadata: QuranMetadata = QURAN_METADATA;
   const [previewVerse, setPreviewVerse] = useState<VersePayload | null>(null);
+  const [readingVerse, setReadingVerse] = useState<VersePayload | null>(null);
 
   const lastEpochRef = useRef(0);
   const lastFlatIndexRef = useRef<number | null>(null);
@@ -88,10 +117,12 @@ export default function App() {
   const isReconnectRef = useRef(false);
   const refreshTimerRef = useRef<number>(0);
   const mobileChromeTimerRef = useRef<number>(0);
+  const chromePointerStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const sessionAudioRef = useRef<HTMLAudioElement | null>(null);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const wakeLockRequestRef = useRef(false);
   const wakeLockWantedRef = useRef(false);
+  const readingLocationRequestRef = useRef(0);
   const stateRef = useRef("idle");
   stateRef.current = state;
   const modeRef = useRef<SessionMode>(mode);
@@ -109,14 +140,30 @@ export default function App() {
   const revealMobileChrome = useCallback(() => {
     setMobileChromeVisible(true);
     window.clearTimeout(mobileChromeTimerRef.current);
-    if (verseByVerseView || modeRef.current === "quiz" || !window.matchMedia("(max-width: 900px)").matches) return;
+    if (verseByVerseView || selectedMode === "quiz" || !window.matchMedia("(max-width: 900px)").matches) return;
     mobileChromeTimerRef.current = window.setTimeout(() => setMobileChromeVisible(false), 5000);
-  }, [verseByVerseView]);
+  }, [selectedMode, verseByVerseView]);
+
+  const handleChromePointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary) return;
+    chromePointerStartRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  }, []);
+
+  const handleChromePointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const start = chromePointerStartRef.current;
+    chromePointerStartRef.current = null;
+    if (!start || start.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 10) revealMobileChrome();
+  }, [revealMobileChrome]);
+
+  const handleChromePointerCancel = useCallback(() => {
+    chromePointerStartRef.current = null;
+  }, []);
 
   useEffect(() => {
     revealMobileChrome();
     return () => window.clearTimeout(mobileChromeTimerRef.current);
-  }, [mode, revealMobileChrome]);
+  }, [selectedMode, revealMobileChrome]);
 
   const getSessionAudio = useCallback(() => {
     if (!sessionAudioRef.current) {
@@ -200,14 +247,31 @@ export default function App() {
     warmQuranData();
   }, []);
 
-  // Show the welcome guide once per user when they first reach the homescreen.
+  const setReadingLocation = useCallback((surah: number, ayah: number, page = 1) => {
+    if (!userId) return;
+    const requestId = ++readingLocationRequestRef.current;
+    localStorage.setItem(
+      `qha_mushaf_location_${userId}`,
+      JSON.stringify({ page, surah, ayah }),
+    );
+    fetchSurahAyahs(surah)
+      .then((ayahs) => {
+        if (requestId !== readingLocationRequestRef.current) return;
+        const selectedAyah = ayahs.find((item) => item.ayah === ayah) ?? ayahs[0];
+        if (selectedAyah) setReadingVerse(versePayloadFromAyah(selectedAyah));
+      })
+      .catch(() => {});
+  }, [userId]);
+
   useEffect(() => {
-    if (!user) return;
-    const key = `qha_guide_done_${user.id}`;
-    if (!localStorage.getItem(key)) {
-      setShowWelcomeGuide(true);
+    if (!userId) {
+      readingLocationRequestRef.current += 1;
+      setReadingVerse(null);
+      return;
     }
-  }, [user]);
+    const location = storedMushafLocation(userId);
+    setReadingLocation(location.surah, location.ayah, location.page);
+  }, [setReadingLocation, userId]);
 
   // Returning from a successful checkout: refresh the balance and strip the param.
   useEffect(() => {
@@ -597,6 +661,7 @@ export default function App() {
     if (recording) {
       resetSession(true);
     } else {
+      if (!selectedMode) return;
       wakeLockWantedRef.current = true;
       void acquireWakeLock();
       unlockSessionAudio();
@@ -614,7 +679,7 @@ export default function App() {
       setTurnHint(null);
       setPendingStart(true);
     }
-  }, [recording, inferenceToken, acquireWakeLock, ensureInferenceToken, resetSession, unlockSessionAudio]);
+  }, [recording, selectedMode, inferenceToken, acquireWakeLock, ensureInferenceToken, resetSession, unlockSessionAudio]);
 
   // Selecting a mode always opens its settings; any live session stops first.
   const handleModeSelect = useCallback((nextMode: SessionMode) => {
@@ -630,33 +695,24 @@ export default function App() {
   const handleApplySettings = useCallback((settings: SessionSettings) => {
     setSettingsByMode((current) => ({ ...current, [settings.mode]: settings }));
     appliedSettingsRef.current = settings;
+    setSelectedMode(settings.mode);
     setShowModeSettings(false);
     refreshPreview(settings);
   }, [refreshPreview]);
 
-  // Picking a surah from the navigator stops any live session and targets the
-  // new surah in the current mode's settings (ayah 1 / single-surah range).
-  const handleNavigatorSelect = useCallback((surah: SurahSummary) => {
-    if (stateRef.current !== "idle" || recording) {
-      resetSession();
-    }
-    setSettingsByMode((current) => {
-      const settings = { ...current[mode] };
-      if (settings.mode === "quiz") {
-        settings.range_type = "surah";
-        settings.range_start = surah.number;
-        settings.range_end = surah.number;
-      } else {
-        settings.auto_detect = false;
-        settings.start_surah = surah.number;
-        settings.start_ayah = 1;
-      }
-      appliedSettingsRef.current = settings;
-      refreshPreview(settings);
-      return { ...current, [mode]: settings };
-    });
-    setShowModeSettings(true);
-  }, [mode, recording, resetSession, refreshPreview]);
+  const handleOpenMushaf = useCallback(() => {
+    if (stateRef.current !== "idle" || recording) resetSession();
+    setSelectedMode(null);
+    setPreviewVerse(null);
+    setShowNavigator(true);
+  }, [recording, resetSession]);
+
+  const handleNavigatorSelect = useCallback((surah: number, ayah: number) => {
+    if (stateRef.current !== "idle" || recording) resetSession();
+    setSelectedMode(null);
+    setPreviewVerse(null);
+    setReadingLocation(surah, ayah);
+  }, [recording, resetSession, setReadingLocation]);
 
   if (loading) {
     return (
@@ -685,9 +741,10 @@ export default function App() {
 
   const hasQuota = entitlement ? entitlement.total_remaining > 0 : false;
   const sessionLive = recording || sessionChecksEnabled;
-  const compactVerseLayout = mode === "quiz" || verseByVerseView;
+  const compactVerseLayout = selectedMode === "quiz" || verseByVerseView;
   const mobileChromeHidden = !compactVerseLayout && !mobileChromeVisible;
-  const displayVerse = issueVerse ?? verse ?? (state === "idle" ? previewVerse : null);
+  const idleVerse = selectedMode ? previewVerse ?? readingVerse : readingVerse;
+  const displayVerse = issueVerse ?? verse ?? (state === "idle" ? idleVerse : null);
   const locationLabel = displayVerse
     ? `${displayVerse.surah_name} — ${displayVerse.surah}:${displayVerse.ayah}`
     : t(["navigator", "title"]);
@@ -695,7 +752,9 @@ export default function App() {
   return (
     <div
       className="relative min-h-screen bg-cream flex flex-col"
-      onPointerDown={compactVerseLayout ? undefined : revealMobileChrome}
+      onPointerDown={compactVerseLayout ? undefined : handleChromePointerDown}
+      onPointerUp={compactVerseLayout ? undefined : handleChromePointerUp}
+      onPointerCancel={compactVerseLayout ? undefined : handleChromePointerCancel}
     >
       <StatusToasts
         connectionStatus={status}
@@ -769,7 +828,8 @@ export default function App() {
       {showNavigator && (
         <SurahNavigator
           surahs={metadata.surahs}
-          currentSurah={displayVerse?.surah ?? null}
+          currentSurah={readingVerse?.surah ?? null}
+          currentAyah={readingVerse?.ayah ?? null}
           onSelect={handleNavigatorSelect}
           onClose={() => setShowNavigator(false)}
         />
@@ -779,15 +839,16 @@ export default function App() {
         <VerseDisplay
           verse={displayVerse}
           state={state}
-          mode={mode}
+          mode={selectedMode ?? mode}
           legacyLayout={verseByVerseView}
           detectHint={detectHint}
           turnHint={turnHint}
           sessionActive={state !== "idle"}
-          autoDetect={mode === "normal" && settingsByMode.normal.auto_detect}
+          autoDetect={selectedMode === "normal" && settingsByMode.normal.auto_detect}
           locationLabel={locationLabel}
-          onLocationClick={() => setShowNavigator(true)}
-          revealVerse={mode === "teacher" && settingsByMode.teacher.show_verse}
+          onLocationClick={handleOpenMushaf}
+          onPageChange={setReadingLocation}
+          revealVerse={selectedMode === "teacher" && settingsByMode.teacher.show_verse}
           revealPage={!pageBlurred && !sessionLive}
           blurPage={pageBlurred && !sessionLive}
           allowVerseActions={!sessionLive}
@@ -823,11 +884,13 @@ export default function App() {
       </main>
 
       <SessionControls
-        mode={mode}
+        mode={selectedMode}
         recording={recording}
         preparing={preparing}
         disabled={!hasQuota}
         mobileVisible={sessionLive || !mobileChromeHidden}
+        onMushafOpen={handleOpenMushaf}
+        onGuideOpen={() => setShowWelcomeGuide(true)}
         onModeSelect={handleModeSelect}
         onToggle={handleToggle}
       />

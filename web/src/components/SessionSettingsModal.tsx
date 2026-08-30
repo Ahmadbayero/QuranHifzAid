@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Settings2, X } from "lucide-react";
 import type { QuranMetadata, SessionSettings } from "../types";
 import { PASSAGE_OPTIONS, settingsError } from "../lib/session";
 import { t, isRTL } from "../lib/i18n";
 import { EntityPicker, type EntityPickerItem } from "./EntityPicker";
-import { prefetchSurahAyahs } from "../lib/quran";
+import { fetchSurahAyahs, prefetchSurahAyahs } from "../lib/quran";
 
 interface Props {
   settings: SessionSettings;
@@ -14,9 +14,9 @@ interface Props {
   onCancel: () => void;
 }
 
-const labelClass = "block text-xs font-semibold text-stone-400 mb-1.5";
+const labelClass = "block text-sm font-semibold text-stone-400 mb-1.5";
 const pickerTriggerClass =
-  "w-full flex items-center justify-between gap-2 rounded-xl border border-stone-700 bg-stone-800 px-3 py-2.5 text-sm text-stone-100 focus:outline-none focus:border-emerald-600 transition-colors hover:border-stone-600";
+  "w-full flex items-center justify-between gap-2 rounded-xl border border-stone-700 bg-stone-800 px-3 py-2.5 text-base text-stone-100 focus:outline-none focus:border-emerald-600 transition-colors hover:border-stone-600";
 
 export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: Props) {
   const [draft, setDraft] = useState<SessionSettings>({ ...settings });
@@ -51,15 +51,41 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
     [metadata],
   );
 
-  const ayahItems: EntityPickerItem[] = useMemo(
-    () =>
-      Array.from({ length: ayahCount }, (_, i) => i + 1).map((n) => ({
-        value: n,
-        primaryLabel: String(n),
-        numericLabel: String(n),
+  const [ayahItems, setAyahItems] = useState<EntityPickerItem[]>([]);
+
+  useEffect(() => {
+    const surah = selectedSurah?.number;
+    if (!surah) {
+      setAyahItems([]);
+      return;
+    }
+
+    let cancelled = false;
+    setAyahItems(
+      Array.from({ length: ayahCount }, (_, i) => i + 1).map((ayah) => ({
+        value: ayah,
+        primaryLabel: String(ayah),
+        numericLabel: String(ayah),
       })),
-    [ayahCount],
-  );
+    );
+    fetchSurahAyahs(surah)
+      .then((ayahs) => {
+        if (cancelled) return;
+        setAyahItems(
+          ayahs.map((ayah) => ({
+            value: ayah.ayah,
+            primaryLabel: ayah.text,
+            numericLabel: String(ayah.ayah),
+            arabic: true,
+          })),
+        );
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ayahCount, selectedSurah?.number]);
 
   const surahTrigger = (value: number | null, id: string, pickerKey: "surah" | "surah-from" | "surah-to") => {
     const surah = metadata?.surahs.find((s) => s.number === value);
@@ -144,8 +170,8 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
               <Settings2 size={18} />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-stone-100">{t(["modes", draft.mode, "label"])}</h2>
-              <p className="text-xs text-stone-400 mt-0.5">{t(["modes", draft.mode, "description"])}</p>
+              <h2 className="text-lg font-semibold text-stone-100">{t(["modes", draft.mode, "label"])}</h2>
+              <p className="text-sm text-stone-400 mt-0.5">{t(["modes", draft.mode, "description"])}</p>
             </div>
           </div>
           <button
@@ -161,7 +187,7 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
           {draft.mode === "normal" && (
             <>
               <label className="flex items-center justify-between rounded-2xl bg-stone-800/60 px-4 py-3 cursor-pointer">
-                <span className="text-sm text-stone-200">{t(["settings", "autoDetect"])}</span>
+                <span className="text-base text-stone-200">{t(["settings", "autoDetect"])}</span>
                 <input
                   type="checkbox"
                   checked={draft.auto_detect}
@@ -208,7 +234,7 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
                     <button
                       key={starter}
                       onClick={() => setDraft({ ...draft, starter })}
-                      className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                      className={`rounded-xl px-3 py-2.5 text-base font-semibold transition-colors ${
                         draft.starter === starter
                           ? "bg-emerald-600 text-white"
                           : "bg-stone-800 text-stone-300 hover:bg-stone-700"
@@ -233,7 +259,7 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
                 {ayahTrigger(draft.start_ayah ?? 1, "teacher-ayah")}
               </div>
               <label className="flex items-center justify-between rounded-2xl bg-stone-800/60 px-4 py-3 cursor-pointer">
-                <span className="text-sm text-stone-200">{t(["settings", "showVerse"])}</span>
+                <span className="text-base text-stone-200">{t(["settings", "showVerse"])}</span>
                 <input
                   type="checkbox"
                   checked={draft.show_verse}
@@ -241,7 +267,7 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
                   className="h-4 w-4 accent-emerald-600"
                 />
               </label>
-              <p className="text-xs text-stone-500 leading-5">{t(["settings", "teacherHint"])}</p>
+              <p className="text-sm text-stone-500 leading-5">{t(["settings", "teacherHint"])}</p>
             </>
           )}
 
@@ -261,7 +287,7 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
                           range_end: rangeType === "juz" ? 30 : 114,
                         })
                       }
-                      className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                      className={`rounded-xl px-3 py-2.5 text-base font-semibold transition-colors ${
                         draft.range_type === rangeType
                           ? "bg-emerald-600 text-white"
                           : "bg-stone-800 text-stone-300 hover:bg-stone-700"
@@ -293,7 +319,7 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
                     <button
                       key={n}
                       onClick={() => setDraft({ ...draft, passage_ayahs: n })}
-                      className={`flex-1 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
+                      className={`flex-1 rounded-xl px-3 py-2.5 text-base font-semibold transition-colors ${
                         draft.passage_ayahs === n
                           ? "bg-emerald-600 text-white"
                           : "bg-stone-800 text-stone-300 hover:bg-stone-700"
@@ -303,30 +329,30 @@ export function SessionSettingsModal({ settings, metadata, onApply, onCancel }: 
                     </button>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-stone-500 leading-5">{t(["settings", "quizHint"])}</p>
+                <p className="mt-2 text-sm text-stone-500 leading-5">{t(["settings", "quizHint"])}</p>
               </div>
               {draft.range_start > draft.range_end && (
-                <p className="text-xs text-red-400">{t(["settings", "invalidRange"])}</p>
+                <p className="text-sm text-red-400">{t(["settings", "invalidRange"])}</p>
               )}
             </>
           )}
         </div>
 
         {error && (
-          <p className="text-sm text-red-400 mb-3">{t(["settings", "errors", error])}</p>
+          <p className="text-base text-red-400 mb-3">{t(["settings", "errors", error])}</p>
         )}
 
         <div className="flex gap-2">
           <button
             onClick={onCancel}
-            className="flex-1 rounded-xl bg-stone-800 px-4 py-3 text-sm font-semibold text-stone-300 hover:bg-stone-700 transition-colors"
+            className="flex-1 rounded-xl bg-stone-800 px-4 py-3 text-base font-semibold text-stone-300 hover:bg-stone-700 transition-colors"
           >
             {t(["settings", "cancel"])}
           </button>
           <button
             onClick={() => !error && onApply(draft)}
             disabled={Boolean(error)}
-            className="flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-base font-semibold text-white hover:bg-emerald-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {t(["settings", "apply"])}
           </button>
